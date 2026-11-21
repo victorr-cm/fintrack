@@ -1,0 +1,129 @@
+@startuml class_overview
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+title FinTrack: full system class diagram (green = implemented, white = planned)
+
+package "cli (P2)" as cli {
+  class App {
+    + {static} main(String[])
+  }
+  class CommandLoop {
+    + run()
+  }
+  class Tokenizer {
+    + {static} split(String) : List<String>
+  }
+  interface CliCommand {
+    + name() : String
+    + usage() : String
+    + run(List<String> args)
+  }
+}
+package "service (P2)" as service {
+  class FinanceService <<facade>> {
+    + importStatement(Path) : ImportSummary
+    + addTransaction(date, type, amount, desc) : Transaction
+    + editTransaction(idPrefix, field, value) : Transaction
+    + deleteTransaction(idPrefix) : Transaction
+    + setCategory(idPrefix, Category) : Transaction
+    + addRule(rule, Integer priority)
+    + removeRule(int) : CategorisationRule
+    + recategoriseAll() : int
+    + setBudget(Category, Money)
+    + removeBudget(Category) : boolean
+    + budgetStatus(YearMonth) : List<BudgetSnapshot>
+    + find(TransactionFilter) : List<Transaction>
+    + report(YearMonth) : MonthlyReport
+    + undo() : String
+  }
+  class ImportSummary <<record>>
+}
+package "importer (P2)" as importer {
+  interface BankCsvFormat <<adapter>> {
+    + name() : String
+    + supports(header) : boolean
+    + toTransaction(row) : Transaction
+  }
+  class GenericCsvFormat
+  class DebitCreditCsvFormat
+  class CsvImporter {
+    + read(Path) : ImportResult
+  }
+  class CsvParser {
+    + {static} parseLine(String) : List<String>
+  }
+  BankCsvFormat <|.. GenericCsvFormat
+  BankCsvFormat <|.. DebitCreditCsvFormat
+  CsvImporter o--> "*" BankCsvFormat
+  CsvImporter ..> CsvParser
+}
+package "storage (P2)" as storage {
+  interface TransactionRepository <<repository>>
+  class InMemoryTransactionRepository
+  class FileStore {
+    + load() : AppData
+    + save(AppData)
+  }
+  TransactionRepository <|.. InMemoryTransactionRepository
+}
+package "report (P3)" as report {
+  class ReportGenerator {
+    + generate(YearMonth, txns, budgets) : MonthlyReport
+  }
+  class MonthlyReport <<record>>
+  interface ReportFormatter <<strategy>> {
+    + format(MonthlyReport) : String
+  }
+  class TextReportFormatter
+  class CsvReportFormatter
+  ReportFormatter <|.. TextReportFormatter
+  ReportFormatter <|.. CsvReportFormatter
+}
+package "command (P4)" as command {
+  interface UndoableCommand <<command>> {
+    + execute()
+    + undo()
+    + description() : String
+  }
+  class CommandHistory {
+    + push(UndoableCommand)
+    + undo() : String
+  }
+  class TransactionFilter
+  CommandHistory o--> "0..50" UndoableCommand
+}
+package "categorisation (P1, done)" as cat #DDF2DD {
+  class Categoriser
+  abstract class CategorisationRule
+  class RuleFactory
+}
+package "budget (P1, done)" as bud #DDF2DD {
+  class BudgetTracker
+  interface BudgetListener
+  class PrintingBudgetListener
+}
+package "domain (P1, done)" as dom #DDF2DD {
+  class Transaction
+  class Money
+  class Category
+}
+
+App ..> CommandLoop : creates
+App ..> FinanceService : wires
+CommandLoop o--> "*" CliCommand
+CommandLoop ..> Tokenizer
+CliCommand ..> FinanceService
+FinanceService --> TransactionRepository
+FinanceService --> FileStore
+FinanceService --> CsvImporter
+FinanceService --> Categoriser
+FinanceService --> BudgetTracker
+FinanceService --> ReportGenerator
+FinanceService --> CommandHistory
+BudgetTracker o--> BudgetListener
+BudgetListener <|.. PrintingBudgetListener
+Categoriser o--> CategorisationRule
+TransactionRepository ..> Transaction
+@enduml

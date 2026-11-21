@@ -1,19 +1,12 @@
-# Build output
-target/
-
-# Personal AI harness files (contain API keys or personal paths)
-opencode.json
-CLAUDE.md
-.claude/
-
-# IDE
+.DS_Store
+**/target/
 .idea/
 *.iml
 .vscode/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Office lock files (created while ActivityLog.xlsx / reports are open)
+fintrack-data/
 ~$*
+
+# Personal AI tool files (may contain keys or personal paths)
+opencode.json
+CLAUDE.md
+.claude/

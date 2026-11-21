@@ -1,0 +1,53 @@
+@startuml seq_import
+skinparam shadowing false
+title UC-01 Import bank statement (with auto-categorise and budget alert)
+actor User
+participant CommandLoop
+participant FinanceService <<facade>>
+participant CsvImporter
+participant "format : BankCsvFormat" as Fmt
+participant TransactionRepository as Repo
+participant Categoriser
+participant BudgetTracker
+participant "PrintingBudgetListener" as PL
+participant FileStore
+
+User -> CommandLoop : import nov.csv
+CommandLoop -> FinanceService : importStatement(path)
+FinanceService -> CsvImporter : read(path)
+CsvImporter -> CsvImporter : header = parseLine(line 1)
+loop each registered format
+  CsvImporter -> Fmt : supports(header)
+end
+alt no format supports header
+  CsvImporter --> FinanceService : throw IllegalArgumentException
+  FinanceService --> CommandLoop : error
+  CommandLoop --> User : "Unknown CSV format ..."
+else format found
+  loop each data row
+    CsvImporter -> Fmt : toTransaction(row)
+    opt bad row
+      CsvImporter -> CsvImporter : errors.add(RowError(line, reason))
+    end
+  end
+  CsvImporter --> FinanceService : ImportResult(transactions, errors)
+  loop each transaction t
+    FinanceService -> Repo : containsDuplicateOf(t)
+    opt not duplicate
+      FinanceService -> Categoriser : categorise(t)
+      Categoriser --> FinanceService : t'
+      FinanceService -> Repo : add(t')
+    end
+  end
+  loop each affected month m
+    FinanceService -> BudgetTracker : evaluate(m, repo.findAll())
+    opt status got worse
+      BudgetTracker -> PL : onBudgetEvent(event)
+      PL --> User : [WARNING] Groceries (2026-11): 85% ...
+    end
+  end
+  FinanceService -> FileStore : save(appData)
+  FinanceService --> CommandLoop : ImportSummary(imported, duplicates, errors)
+  CommandLoop --> User : "Imported 42, 3 duplicates, 1 skipped (line 17: bad date)"
+end
+@enduml
