@@ -1,0 +1,313 @@
+package fintrack.service;
+
+import fintrack.budget.BudgetListener;
+import fintrack.budget.BudgetSnapshot;
+import fintrack.budget.BudgetTracker;
+import fintrack.categorisation.CategorisationRule;
+import fintrack.categorisation.Categoriser;
+import fintrack.command.CommandHistory;
+import fintrack.command.UndoableCommand;
+import fintrack.domain.Category;
+import fintrack.domain.Money;
+import fintrack.domain.Transaction;
+import fintrack.domain.TransactionType;
+import fintrack.importer.CsvImporter;
+import fintrack.importer.ImportResult;
+import fintrack.storage.AppData;
+import fintrack.storage.FileStore;
+import fintrack.storage.InMemoryTransactionRepository;
+import fintrack.storage.TransactionRepository;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Facade: the only class the CLI talks to (ADR-002). Every change follows one pipeline, in {@link #run}:
+ * execute the change as an {@link UndoableCommand} → save → push to the history → evaluate budgets (alerts).
+ * If saving fails the command is undone, so a failed command changes nothing in memory or on disk (BR-10),
+ * and no alert is shown for a change that was not kept.
+ */
+public final class FinanceService {
+
+    private final TransactionRepository repo;
+    private final Categoriser categoriser;
+    private final BudgetTracker budgets;
+    private final CsvImporter importer;
+    private final FileStore store;
+    private final CommandHistory history;
+
+    public FinanceService(TransactionRepository repo, Categoriser categoriser, BudgetTracker budgets,
+                          CsvImporter importer, FileStore store, CommandHistory history) {
+        this.repo = Objects.requireNonNull(repo, "repo");
+        this.categoriser = Objects.requireNonNull(categoriser, "categoriser");
+        this.budgets = Objects.requireNonNull(budgets, "budgets");
+        this.importer = Objects.requireNonNull(importer, "importer");
+        this.store = Objects.requireNonNull(store, "store");
+        this.history = Objects.requireNonNull(history, "history");
+    }
+
+    // ---- transactions ------------------------------------------------------------------------------
+
+    /**
+     * UC-01: reads the file, skips duplicates of stored rows and of earlier rows in the same file (BR-7),
+     * categorises the rest and adds them as one undoable change.
+     *
+     * @throws IllegalArgumentException if the file is empty or its format is unknown (nothing is imported)
+     */
+    public ImportSummary importStatement(Path file) throws IOException {
+        ImportResult result = importer.read(file);
+        // A scratch repository reuses the single BR-7 implementation for duplicates inside the file
+        TransactionRepository batch = new InMemoryTransactionRepository();
+        int duplicates = 0;
+        for (Transaction t : result.transactions()) {
+            if (repo.containsDuplicateOf(t) || batch.containsDuplicateOf(t)) {
+                duplicates++;
+            } else {
+                batch.add(categoriser.categorise(t));
+            }
+        }
+        List<Transaction> added = batch.findAll();
+        if (!added.isEmpty()) {
+            run(command("import " + added.size() + " rows from " + file.getFileName(),
+                    () -> added.forEach(repo::add),
+                    () -> added.forEach(t -> repo.remove(t.id()))),
+                    monthsOf(added));
+        }
+        return new ImportSummary(result.formatName(), added.size(), duplicates, result.errors());
+    }
+
+    /** FR-03. Invalid input (amount ≤ 0, more than 2 decimals, empty description) throws before anything changes. */
+    public Transaction addTransaction(LocalDate date, TransactionType type, Money amount, String description)
+            throws IOException {
+        Transaction t = categoriser.categorise(Transaction.create(date, description, amount, type));
+        run(command("add " + t, () -> repo.add(t), () -> repo.remove(t.id())), Set.of(t.month()));
+        return t;
+    }
+
+    /**
+     * FR-03. {@code field} is date, amount, description or type. The id, the category and the manual flag are
+     * kept; an automatic category is recomputed because the rules may now match differently.
+     */
+    public Transaction editTransaction(String idPrefix, String field, String value) throws IOException {
+        Transaction old = repo.findByIdPrefix(idPrefix);
+        Transaction edited = categoriser.categorise(withField(old, field, value));
+        run(command("edit " + old.id() + " " + field, () -> repo.replace(edited), () -> repo.replace(old)),
+                monthsOf(List.of(old, edited)));
+        return edited;
+    }
+
+    public Transaction deleteTransaction(String idPrefix) throws IOException {
+        Transaction t = repo.findByIdPrefix(idPrefix);
+        run(command("delete " + t, () -> repo.remove(t.id()), () -> repo.add(t)), Set.of(t.month()));
+        return t;
+    }
+
+    /** FR-06: the category is locked against later rules (BR-4). */
+    public Transaction setCategory(String idPrefix, Category category) throws IOException {
+        Transaction old = repo.findByIdPrefix(idPrefix);
+        Transaction updated = old.withManualCategory(category);
+        run(command("categorise " + old.id() + " " + category, () -> repo.replace(updated), () -> repo.replace(old)),
+                Set.of(old.month()));
+        return updated;
+    }
+
+    public List<Transaction> transactions() {
+        return repo.findAll();
+    }
+
+    // ---- rules -------------------------------------------------------------------------------------
+
+    /** FR-04. {@code priorityOrNull} is 0-based (0 = tried first); null adds the rule last. */
+    public void addRule(CategorisationRule rule, Integer priorityOrNull) throws IOException {
+        Objects.requireNonNull(rule, "rule");
+        int size = categoriser.rules().size();
+        int priority = priorityOrNull == null ? size : priorityOrNull;
+        if (priority < 0 || priority > size) {
+            // Categoriser would throw IndexOutOfBoundsException, which the CLI must never see
+            throw new IllegalArgumentException("Priority must be 0.." + size + ": " + priority);
+        }
+        run(command("add rule " + rule.describe(),
+                () -> categoriser.addRule(priority, rule),
+                () -> categoriser.removeRule(priority)), Set.of());
+    }
+
+    public CategorisationRule removeRule(int priority) throws IOException {
+        int size = categoriser.rules().size();
+        if (size == 0) {
+            throw new IllegalArgumentException("There are no rules");
+        }
+        if (priority < 0 || priority >= size) {
+            throw new IllegalArgumentException(
+                    "No rule at priority " + priority + " (rules are 0.." + (size - 1) + ")");
+        }
+        CategorisationRule removed = categoriser.rules().get(priority);
+        run(command("remove rule " + removed.describe(),
+                () -> categoriser.removeRule(priority),
+                () -> categoriser.addRule(priority, removed)), Set.of());
+        return removed;
+    }
+
+    public List<CategorisationRule> rules() {
+        return categoriser.rules();
+    }
+
+    /** FR-05: re-applies the rules to every transaction not categorised by hand. Returns how many changed. */
+    public int recategoriseAll() throws IOException {
+        List<Transaction> before = new ArrayList<>();
+        List<Transaction> after = new ArrayList<>();
+        for (Transaction t : repo.findAll()) {
+            Transaction c = categoriser.categorise(t);
+            if (c != t) { // categorise returns the same instance when nothing changes
+                before.add(t);
+                after.add(c);
+            }
+        }
+        if (!after.isEmpty()) {
+            run(command("recategorise " + after.size() + " transactions",
+                    () -> after.forEach(repo::replace),
+                    () -> before.forEach(repo::replace)), monthsOf(after));
+        }
+        return after.size();
+    }
+
+    // ---- budgets -----------------------------------------------------------------------------------
+
+    /**
+     * FR-07. {@code currentMonth} comes from the CLI (the only layer allowed to read the clock) and is the
+     * month evaluated for an alert (UC-04).
+     */
+    public void setBudget(Category category, Money limit, YearMonth currentMonth) throws IOException {
+        Money old = budgets.budgets().get(category);
+        run(command("budget " + category + " " + limit,
+                () -> budgets.setBudget(category, limit),
+                () -> restoreBudget(category, old)), Set.of(currentMonth));
+    }
+
+    /** @return false if the category had no budget (nothing changes) */
+    public boolean removeBudget(Category category) throws IOException {
+        Money old = budgets.budgets().get(category);
+        if (old == null) {
+            return false;
+        }
+        run(command("remove budget " + category,
+                () -> budgets.removeBudget(category),
+                () -> budgets.setBudget(category, old)), Set.of());
+        return true;
+    }
+
+    public List<BudgetSnapshot> budgetStatus(YearMonth month) {
+        return budgets.snapshot(month, repo.findAll());
+    }
+
+    public void addBudgetListener(BudgetListener listener) {
+        budgets.addListener(listener);
+    }
+
+    /** FR-13 arrives with issue #7 (P4): pop the last command, undo it, save. */
+    public String undo() {
+        throw new UnsupportedOperationException("Undo is not available yet (issue #7)");
+    }
+
+    // ---- the pipeline ------------------------------------------------------------------------------
+
+    private void run(UndoableCommand command, Set<YearMonth> affectedMonths) throws IOException {
+        // Inputs are validated before the command is built, so execute() does not fail halfway: single changes
+        // throw before mutating, and batches (import, recategorise) only add fresh ids or replace existing ones.
+        // Undoing after a failed execute() would be unsafe (e.g. it would remove a rule that was never added).
+        command.execute();
+        try {
+            save();
+        } catch (IOException | RuntimeException e) {
+            try {
+                command.undo();
+            } catch (RuntimeException undoFailure) {
+                e.addSuppressed(undoFailure); // keep the original save error visible
+            }
+            throw e;
+        }
+        history.push(command);
+        for (YearMonth month : affectedMonths) {
+            budgets.evaluate(month, repo.findAll()); // listeners print alerts here (Observer, BR-6)
+        }
+    }
+
+    private void save() throws IOException {
+        store.save(new AppData(repo.findAll(), categoriser.rules(), budgets.budgets()));
+    }
+
+    private void restoreBudget(Category category, Money old) {
+        if (old == null) {
+            budgets.removeBudget(category);
+        } else {
+            budgets.setBudget(category, old);
+        }
+    }
+
+    private static UndoableCommand command(String description, Runnable execute, Runnable undo) {
+        return new UndoableCommand() {
+            @Override
+            public void execute() {
+                execute.run();
+            }
+
+            @Override
+            public void undo() {
+                undo.run();
+            }
+
+            @Override
+            public String description() {
+                return description;
+            }
+        };
+    }
+
+    private static Set<YearMonth> monthsOf(List<Transaction> transactions) {
+        Set<YearMonth> months = new LinkedHashSet<>();
+        transactions.forEach(t -> months.add(t.month()));
+        return months;
+    }
+
+    // ---- edit parsing ------------------------------------------------------------------------------
+
+    private static Transaction withField(Transaction t, String field, String value) {
+        LocalDate date = t.date();
+        Money amount = t.amount();
+        String description = t.description();
+        TransactionType type = t.type();
+        switch (field.trim().toLowerCase(Locale.ROOT)) {
+            case "date" -> date = parseDate(value);
+            case "amount" -> amount = Money.parse(value);
+            case "description" -> description = value;
+            case "type" -> type = parseType(value);
+            default -> throw new IllegalArgumentException(
+                    "Unknown field '" + field + "'. Use date, amount, description or type");
+        }
+        return Transaction.restore(t.id(), date, description, amount, type, t.category(), t.isManuallyCategorised());
+    }
+
+    private static LocalDate parseDate(String text) {
+        try {
+            return LocalDate.parse(text.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("bad date '" + text.trim() + "' (use yyyy-mm-dd)", e);
+        }
+    }
+
+    private static TransactionType parseType(String text) {
+        return switch (text.trim().toLowerCase(Locale.ROOT)) {
+            case "income" -> TransactionType.INCOME;
+            case "expense" -> TransactionType.EXPENSE;
+            default -> throw new IllegalArgumentException("Type must be income or expense: " + text);
+        };
+    }
+}

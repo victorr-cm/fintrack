@@ -118,3 +118,56 @@ is already handled because `Transaction` trims descriptions. Noted 1 for #4: the
 | Reviewed the diff against 5 points: the BR-7 duplicate fields in `containsDuplicateOf`, the user-facing id-prefix errors, S1 (corrupt file refused with file + line) and S2 (all `.tmp` written before any move, cleanup on failure) in `FileStore`, and the on-disk format in TC-STO-12. No changes needed | Human check of the business rules and of my own decisions before merging, since the PR is self-merged |
 
 **Result observed:** `mvn clean verify` → 160 tests, 0 failures; `fintrack.storage` 96.0% line / 92.2% branch.
+
+## #4 FinanceService (`fintrack.service`, `fintrack.command`, branch `feat/4-service`)
+
+### What the AI generated
+
+| File | AI-generated? | Human role |
+|---|---|---|
+| `service/FinanceService.java`, `ImportSummary.java` | yes | Decided F1-F5 below before any code was written; approved the test list |
+| `command/UndoableCommand.java` (interface from ADR-008), `CommandHistory.java` (push-only stub for P4's #7) | yes | Chose to leave the real undo to P4 (F2) |
+| `test/.../service/FinanceServiceTest.java` (TC-SVC-01..12) | yes | Checked the import counts and the 117.60 / 84% alert by hand against the sample before the build |
+
+### Human decisions
+
+- **F1 save before alerting, roll back on a failed save.** ARCHITECTURE §3 evaluated budgets (printing alerts)
+  before saving, so an alert could appear for a change that then failed to save, and memory and disk would
+  disagree. Chosen pipeline: execute → save → (failure: undo in memory, rethrow) → history → evaluate. P1 to
+  update `seq_set_budget_alert`.
+- **F2 undo stays with P4.** P2 adds only the `UndoableCommand` interface and a push-only `CommandHistory`, which
+  the rollback needs anyway; the real history, `undo()` and the CLI command remain issue #7.
+- **F3 `setBudget(category, limit, currentMonth)`**: the month comes from the CLI, the only layer that may read the
+  clock, instead of injecting a clock.
+- **F4 rule priorities stay 0-based** (CONTEXT.md: "0 is tried first"); out-of-range values become a clear
+  `IllegalArgumentException` instead of P1's `IndexOutOfBoundsException`.
+- **F5 mutating methods declare `throws IOException`** because any save can fail.
+
+### "AI said X, we changed it to Y because Z"
+
+1. **A rollback test that could not fail.** The AI's first TC-SVC-11 started from empty data, so "no alert fired"
+   was true whatever the code did, and it covered 4 of 11 kinds of change. Rewritten: a budget at 70% first, then
+   every kind of change while saving is blocked, asserting the full state is unchanged and no alert fired.
+   Verified by **mutation**: removing `command.undo()` makes the test fail; restored afterwards.
+2. **Lost error on a failed rollback.** If `undo()` itself threw during the rollback, the original save error was
+   replaced. Now the undo failure is attached with `addSuppressed` and the save error is rethrown.
+3. **Misleading comment.** The comment said every `execute()` "throws before changing anything"; batches (import,
+   recategorise) are only safe because ids are fresh and inputs are validated first. The comment now says so and
+   why undoing after a failed `execute()` would be unsafe.
+
+### Fresh-context AI review
+
+11 findings, 0 blockers. Accepted 3 (lost error in rollback, misleading comment, weak rollback test + missing
+rollback coverage). Rejected 4 with reasons: a throwing listener (the only listener prints; the CLI catches
+everything as a last resort, #5); undoing a budget change resets alert status (that is BR-6: "changing a budget
+resets it"); `null` arguments (the CLI never passes null). Noted 2 for P4's #7: undoing a delete re-adds the row
+after its same-date ties (cosmetic order change); undo must go through the same save-or-revert step.
+
+### Human review (Victor)
+
+| What I checked or changed | Why |
+|---|---|
+| Reviewed the diff against 5 points: the `run` pipeline (F1: alerts only after a successful save, undo on failure), duplicate detection in `importStatement` (stored rows and earlier rows of the same file, BR-7), `editTransaction` keeping the id and the manual flag (BR-4) and evaluating old and new month, the F3/F4 signatures and errors in `setBudget`/`addRule`, and the rollback test TC-SVC-11. No changes needed | Human check of the integration point and of my own decisions before merging, since the PR is self-merged |
+
+**Result observed:** `mvn clean verify` → 189 tests, 0 failures; `fintrack.service` 95.0% line / 90.0% branch;
+`fintrack.command` 100% line.
