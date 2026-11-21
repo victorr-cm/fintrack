@@ -26,6 +26,27 @@ class MoneyTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"1e2", "1E2", ".5", "5.", "1 000", "0x10"})
+    @DisplayName("TC-MON-09 parse rejects scientific notation and malformed numbers")
+    void parseRejectsNonPlainDecimals(String text) {
+        assertThrows(IllegalArgumentException.class, () -> Money.parse(text));
+    }
+
+    @Test
+    @DisplayName("TC-MON-11 parse reports an amount beyond the long range as too large, not as decimals")
+    void parseTooLarge() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> Money.parse("99999999999999999999.00"));
+        assertTrue(e.getMessage().contains("too large"), e.getMessage());
+    }
+
+    @Test
+    @DisplayName("TC-MON-10 parse accepts an explicit plus sign (bank credits)")
+    void parseAcceptsPlusSign() {
+        assertEquals(500, Money.parse("+5").cents());
+    }
+
+    @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"   "})
     @DisplayName("TC-MON-03 parse rejects null and blank")

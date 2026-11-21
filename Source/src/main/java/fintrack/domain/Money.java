@@ -3,6 +3,7 @@ package fintrack.domain;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * An immutable amount of money in a single currency, stored as whole cents.
@@ -13,6 +14,9 @@ import java.util.Objects;
 public final class Money implements Comparable<Money> {
 
     public static final Money ZERO = new Money(0);
+
+    /** Optional sign, digits, optional decimal part. Scale is checked separately (BR-2). */
+    private static final Pattern PLAIN_DECIMAL = Pattern.compile("[+-]?\\d+(\\.\\d+)?");
 
     private final long cents;
 
@@ -34,13 +38,20 @@ public final class Money implements Comparable<Money> {
         if (text == null || text.isBlank()) {
             throw new IllegalArgumentException("Amount is empty");
         }
+        if (!PLAIN_DECIMAL.matcher(text.trim()).matches()) {
+            // BigDecimal alone would also accept "1e2", ".5" and "5." (TC-MON-09)
+            throw new IllegalArgumentException("Not a valid amount: " + text);
+        }
+        BigDecimal value;
         try {
-            BigDecimal value = new BigDecimal(text.trim()).setScale(2, RoundingMode.UNNECESSARY);
-            return new Money(value.movePointRight(2).longValueExact());
+            value = new BigDecimal(text.trim()).setScale(2, RoundingMode.UNNECESSARY);
         } catch (ArithmeticException e) {
             throw new IllegalArgumentException("Amount has more than 2 decimal places: " + text, e);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Not a valid amount: " + text, e);
+        }
+        try {
+            return new Money(value.movePointRight(2).longValueExact());
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException("Amount is too large: " + text, e);
         }
     }
 
