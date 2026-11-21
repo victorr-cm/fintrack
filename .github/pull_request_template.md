@@ -1,22 +1,15 @@
-## What and why
-<!-- The problem or defect, and what this PR changes. -->
+## What
+Closes #<issue>. One or two sentences on the change.
 
-Closes #
+## How to test
+`mvn verify` · new tests: `TC-...`
 
-## Test result (actually obtained)
-<!-- Command you ran and what you saw. Do not paste a result you did not observe. -->
-- Command: `.\mvnw.cmd verify`
-- Tests: __ run, __ failed
-- Coverage (JaCoCo line / branch): __% / __%
+## AI provenance (required, feeds the Implementation chapter)
+| File / method | AI-generated? | Tool | What a human changed and why |
+|---|---|---|---|
+| `src/main/java/...` | yes / partly / no | e.g. Claude, Copilot | e.g. "AI used double for money; replaced with Money (ADR-003)" |
 
-## AI involvement
-<!-- Needed for the report: "AI-generated vs human-refined code". Write "None" if no AI was used. -->
-- Tool / model:
-- What the AI generated:
-- What a human changed, rejected or verified (and why):
-
-## Review checklist (reviewer)
-- [ ] Checked out the branch and ran all tests locally
-- [ ] Replayed the reproduction steps (bug fixes)
-- [ ] Correctness, design (architecture rules in AGENTS.md and ADRs), tests are meaningful
-- [ ] Left at least one specific comment
+## Checklist
+- [ ] Follows CONTEXT.md (glossary, BR rules, no System.out outside cli)
+- [ ] Tests added with `TC-` ids; `mvn verify` green
+- [ ] Reviewed by someone other than the author

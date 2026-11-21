@@ -1,0 +1,127 @@
+@startuml class_core
+!pragma layout smetana
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+title Core packages (implemented and tested): domain, categorisation, budget
+
+package domain {
+  class Money <<value object>> {
+    - cents : long
+    + {static} ZERO : Money
+    + {static} ofCents(long) : Money
+    + {static} parse(String) : Money
+    + plus(Money) : Money
+    + minus(Money) : Money
+    + isPositive() : boolean
+    + isGreaterThan(Money) : boolean
+    + percentOf(Money) : long
+  }
+  class Category <<value object>> {
+    - name : String
+    + {static} UNCATEGORISED : Category
+    + {static} of(String) : Category
+  }
+  enum TransactionType {
+    INCOME
+    EXPENSE
+  }
+  class Transaction <<immutable>> {
+    - id : String
+    - date : LocalDate
+    - description : String
+    - manuallyCategorised : boolean
+    + {static} create(date, desc, amount, type) : Transaction
+    + {static} restore(...) : Transaction
+    + withAutoCategory(Category) : Transaction
+    + withManualCategory(Category) : Transaction
+    + month() : YearMonth
+    + isExpense() : boolean
+  }
+  Transaction *--> "1" Money : amount
+  Transaction --> "1" Category : category
+  Transaction --> "1" TransactionType : type
+}
+
+package categorisation {
+  abstract class CategorisationRule <<handler>> {
+    + linkWith(CategorisationRule) : CategorisationRule
+    + apply(Transaction) : Category {final}
+    # {abstract} matches(Transaction) : boolean
+    + {abstract} type() : String
+    + {abstract} arguments() : String[]
+    + {abstract} describe() : String
+  }
+  class KeywordRule {
+    - keyword : String
+  }
+  class AmountRangeRule {
+    - type : TransactionType
+    - min : Money
+    - max : Money
+  }
+  class RuleFactory <<factory>> {
+    + {static} create(type, args...) : CategorisationRule
+    + {static} toSpec(rule) : String[]
+  }
+  class Categoriser {
+    - rules : List<CategorisationRule>
+    + addRule(CategorisationRule)
+    + addRule(int, CategorisationRule)
+    + removeRule(int) : CategorisationRule
+    + suggest(Transaction) : Category
+    + categorise(Transaction) : Transaction
+    + categoriseAll(List<Transaction>) : List<Transaction>
+  }
+  CategorisationRule <|-- KeywordRule
+  CategorisationRule <|-- AmountRangeRule
+  CategorisationRule --> "0..1" CategorisationRule : next
+  Categoriser o--> "*" CategorisationRule : ordered
+  RuleFactory ..> CategorisationRule : <<creates>>
+}
+
+package budget {
+  class BudgetTracker <<subject>> {
+    - limits : Map<Category, Money>
+    - lastStatus : Map<YearMonth, Map<Category, BudgetStatus>>
+    + setBudget(Category, Money)
+    + removeBudget(Category) : boolean
+    + addListener(BudgetListener)
+    + removeListener(BudgetListener)
+    + snapshot(YearMonth, Collection<Transaction>) : List<BudgetSnapshot>
+    + evaluate(YearMonth, Collection<Transaction>) : List<BudgetSnapshot>
+  }
+  enum BudgetStatus {
+    OK
+    WARNING
+    EXCEEDED
+    + {static} of(Money spent, Money limit) : BudgetStatus
+    + isWorseThan(BudgetStatus) : boolean
+  }
+  class BudgetSnapshot <<record>> {
+    category; month; limit; spent; status
+    + remaining() : Money
+    + percentUsed() : long
+  }
+  class BudgetEvent <<record>> {
+    previous : BudgetStatus
+    snapshot : BudgetSnapshot
+  }
+  interface BudgetListener <<observer>> {
+    + onBudgetEvent(BudgetEvent)
+  }
+  class PrintingBudgetListener {
+    - out : PrintStream
+  }
+  BudgetTracker o--> "*" BudgetListener : notifies
+  BudgetTracker ..> BudgetSnapshot : <<creates>>
+  BudgetTracker ..> BudgetEvent : <<creates>>
+  BudgetListener <|.. PrintingBudgetListener
+  BudgetEvent --> BudgetSnapshot
+  BudgetSnapshot --> BudgetStatus
+}
+
+CategorisationRule --> "1" Category : category
+Categoriser ..> Transaction
+BudgetTracker ..> Transaction
+@enduml

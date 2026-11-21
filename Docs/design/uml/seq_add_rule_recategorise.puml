@@ -1,0 +1,48 @@
+@startuml seq_add_rule_recategorise
+skinparam shadowing false
+title UC-03 Add a rule and recategorise (Factory + Chain of Responsibility)
+actor User
+participant CommandLoop
+participant FinanceService <<facade>>
+participant RuleFactory
+participant Categoriser
+participant "r1 : KeywordRule" as R1
+participant "r2 : AmountRangeRule" as R2
+participant TransactionRepository as Repo
+participant FileStore
+
+User -> CommandLoop : rule add keyword tesco Groceries
+CommandLoop -> RuleFactory : create("keyword", "tesco", "Groceries")
+RuleFactory --> CommandLoop : new KeywordRule
+CommandLoop -> FinanceService : addRule(rule, null)
+FinanceService -> Categoriser : addRule(rule)
+Categoriser -> Categoriser : rebuildChain()  r1 -> r2 -> null
+FinanceService -> FileStore : save(appData)
+CommandLoop --> User : "Rule 2 added: keyword \"tesco\" -> Groceries"
+
+User -> CommandLoop : recategorise
+CommandLoop -> FinanceService : recategoriseAll()
+FinanceService -> Repo : findAll()
+loop each transaction t
+  FinanceService -> Categoriser : categorise(t)
+  alt t.isManuallyCategorised()
+    Categoriser --> FinanceService : t unchanged (BR-4)
+  else automatic
+    Categoriser -> R1 : apply(t)
+    alt R1 matches
+      R1 --> Categoriser : Groceries
+    else pass along chain
+      R1 -> R2 : apply(t)
+      R2 --> R1 : category or Uncategorised
+      R1 --> Categoriser : result
+    end
+    Categoriser --> FinanceService : t.withAutoCategory(c)
+  end
+  opt category changed
+    FinanceService -> Repo : replace(t')
+  end
+end
+FinanceService -> FileStore : save(appData)
+FinanceService --> CommandLoop : changed = 37
+CommandLoop --> User : "37 transactions recategorised"
+@enduml
