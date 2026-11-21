@@ -72,3 +72,49 @@ overflow message; 6 missing error-path tests; tests asserting counts but not rea
 | Reviewed the diff against 5 points: sign rule (BR-1) in `GenericCsvFormat`, no rounding (BR-2) in `Money.parse`, bad rows never stop the import and line numbers are physical (BR-9, NFR-05) in `CsvImporter`, exactly one of Debit/Credit in `DebitCreditCsvFormat`, test expectations TC-IMP-01/05/11 derived from the rules. No changes needed | Human check of the business rules before merging, since the PR is self-merged |
 
 **Result observed:** `mvn clean verify` → 130 tests, 0 failures; `fintrack.importer` 100% line / 95.2% branch.
+
+## #2 Storage (`fintrack.storage`, branch `feat/2-storage`)
+
+### What the AI generated
+
+| File | AI-generated? | Human role |
+|---|---|---|
+| `storage/TransactionRepository.java`, `InMemoryTransactionRepository.java`, `AppData.java`, `FileStore.java` | yes | Decided S1-S4 below before any code was written; approved the test list |
+| `test/.../storage/InMemoryTransactionRepositoryTest.java`, `FileStoreTest.java` (TC-STO-01..13) | yes | Checked the BR-7 boundaries and the user-facing error texts before the build |
+
+### Human decisions
+
+- **S1 corrupt data file → refuse to load** (error names file, line and reason) instead of skipping rows like the
+  importer. Reason: the bank CSV stays on disk, but the data file is the user's only copy, so a skipped row would be
+  deleted for good at the next auto-save.
+- **S2 write all three `.tmp` files, then move them**, instead of write+move one by one. A failure while writing leaves
+  the old data intact; the remaining window (a crash between the three moves) is documented as a known limitation.
+- **S3 id prefix is case-insensitive; an empty prefix is an error** ("Id prefix is empty"), not "ambiguous".
+- **S4 file formats**: `type` as `INCOME`/`EXPENSE`, `manual` as `true`/`false`, a header row in all three files
+  (ARCHITECTURE §4 left these open).
+
+### "AI said X, we changed it to Y because Z"
+
+1. **Header skipped without a check.** The first version of `FileStore.load` ignored line 1. A file whose header was
+   lost would silently drop its first transaction, and the next auto-save would delete it, contradicting S1.
+   Now the header must match exactly (a leading byte-order mark is tolerated). Evidence: TC-STO-10, TC-STO-12.
+2. **Test expectation taken from the code.** The AI's first rule-order test compared `RuleFactory.toSpec` with
+   itself on both sides, so it could not detect a wrong format. Replaced with literal expected rows and a test of
+   the exact file text (TC-STO-04, TC-STO-12).
+3. **Leftover temp files.** If a move failed (on Windows, e.g. the CSV open in Excel), the other `.tmp` files stayed
+   behind. The cleanup now covers the moves too; TC-STO-13 shows a failed save keeps the previous files.
+
+### Fresh-context AI review
+
+9 findings, 0 blockers. Accepted 6 (header check, duplicate ids/budgets on load, tmp cleanup after a failed move,
+file name on invalid UTF-8, self-referential test, missing error-path tests). Rejected 2 with reasons: line breaks in a
+description cannot be produced (CLI and importer are line-based; documented in `CsvParser`); "`TESCO `" vs "`TESCO`"
+is already handled because `Transaction` trims descriptions. Noted 1 for #4: the service must save `repo.findAll()`.
+
+### Human review (Victor)
+
+| What I checked or changed | Why |
+|---|---|
+| Reviewed the diff against 5 points: the BR-7 duplicate fields in `containsDuplicateOf`, the user-facing id-prefix errors, S1 (corrupt file refused with file + line) and S2 (all `.tmp` written before any move, cleanup on failure) in `FileStore`, and the on-disk format in TC-STO-12. No changes needed | Human check of the business rules and of my own decisions before merging, since the PR is self-merged |
+
+**Result observed:** `mvn clean verify` → 160 tests, 0 failures; `fintrack.storage` 96.0% line / 92.2% branch.
