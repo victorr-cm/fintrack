@@ -171,3 +171,60 @@ after its same-date ties (cosmetic order change); undo must go through the same 
 
 **Result observed:** `mvn clean verify` → 189 tests, 0 failures; `fintrack.service` 95.0% line / 90.0% branch;
 `fintrack.command` 100% line.
+
+## #5 CLI + App (`fintrack.cli`, `fintrack.App`, branch `feat/5-cli`)
+
+### What the AI generated
+
+| File | AI-generated? | Human role |
+|---|---|---|
+| `cli/Tokenizer.java`, `CliCommand.java`, `CommandLoop.java`, `Commands.java`, `App.java` | yes | Decided C1-C4 below and approved every output line of the demo before any code was written |
+| `test/.../AppTest.java` (system tests, W08 style), `cli/TokenizerTest.java` (TC-CLI-01..12) | yes | Checked the demo numbers (149.40 / 83%) and the user-facing error messages before the build |
+
+### Human decisions
+
+- **C1 first run = nothing saved at all** → 7 starter rules (goal G1). Checking for `rules.csv` would make the cli
+  layer touch files. Known limitation: deleting every rule, transaction and budget brings the starter rules back.
+- **C2 commands of other issues answer "Not available yet: … issue #N"** (`report`, `export`, `undo`, list filters),
+  so `help` is complete from the start and each issue only replaces its own command.
+- **C3 output formats** approved line by line (they are the demo and the README example).
+- **C4 `App.run(args, in, charset, out, today)`** separate from `main`, so system tests drive the real application
+  with a script and a fixed date; only `App.main` reads the clock.
+
+### "AI said X, we changed it to Y because Z"
+
+1. **Starter rules in the undo history.** The AI's first `App` added the starter rules through `service.addRule`,
+   which pushes each one onto `CommandHistory`. Invisible today, but once undo (#7) works, a new user's first `undo`
+   would silently delete a starter rule. Now they are seeded into the `Categoriser` before the service exists and
+   saved once.
+2. **A test that checked less than it said.** TC-CLI-05 used `|` as the CSV delimiter, which also split the expected
+   text `<income|expense>`, so the assertion silently compared only `...<income`. Changed the delimiter to `;`
+   (comment in the test explains why).
+3. **Wrong input encoding on Windows.** Input was decoded as UTF-8, but a Windows console sends its own code page,
+   so typed accents would be garbled. `main` now reads with the console's charset.
+4. **Silent wrong folder.** `--dta x` (a typo) was ignored and data went to `./fintrack-data`. Unknown options are now
+   refused with exit code 2.
+5. **Over-long usage errors.** `rule remove 0 1` printed all four `rule` usage lines; now only the typed sub-command.
+
+### Verified in the real application
+
+The packaged `FinTrack.jar` was run with a scripted session (budget, two imports, budget list, list, a bad command,
+exit): exit code 0, the `[WARNING]` alert printed once, and the second import (98%, still WARNING) printed **no**
+second alert, which shows BR-6 working end to end.
+
+### Fresh-context AI review
+
+15 findings, 0 blockers. Accepted 9 (the five above, `--priority` given twice, `Error: null` fallback, help test
+checking only first lines, missing tests for App's error paths). Rejected 5 with reasons: one-method command
+registration (issues #6-#8 will be done one after another, so no parallel merge conflicts); listener location and
+non-breaking spaces (out of scope); duplicate TC ids in display names (intentional groups); a help note about
+`budget set` evaluating only the current month (that is UC-04). Noted 1 (C1 limitation).
+
+### Human review (Victor)
+
+| What I checked or changed | Why |
+|---|---|
+| Reviewed against 5 points: ran the packaged jar with the demo session, tried to break it with bad input (each gave one `Error:` line and the app kept running), the three levels of `catch` in `CommandLoop` (NFR-05), starter rules seeded before the service exists (C1 + review finding 1), and the demo numbers in TC-CLI-03. No changes needed | This is the part shown in the demo, so it was checked in the real application, not only in the tests |
+
+**Result observed:** `mvn clean verify` → 230 tests, 0 failures; `fintrack.cli` 93.4% line / 85.7% branch;
+`fintrack` (App) 91.1% line; whole project 96.3% line / 90.4% branch.
