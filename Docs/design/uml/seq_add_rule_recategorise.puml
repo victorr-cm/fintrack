@@ -18,7 +18,7 @@ CommandLoop -> FinanceService : addRule(rule, null)
 FinanceService -> Categoriser : addRule(rule)
 Categoriser -> Categoriser : rebuildChain()  r1 -> r2 -> null
 FinanceService -> FileStore : save(appData)
-CommandLoop --> User : "Rule 2 added: keyword \"tesco\" -> Groceries"
+CommandLoop --> User : Rule 2 added: keyword "tesco" -> Groceries
 
 User -> CommandLoop : recategorise
 CommandLoop -> FinanceService : recategoriseAll()

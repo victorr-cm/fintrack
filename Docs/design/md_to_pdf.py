@@ -32,6 +32,7 @@ th { background: #DCE6F1; }
 code { font-family: Menlo, Consolas, monospace; font-size: 8.5pt; background: #f2f4f7; padding: 0 2px; }
 pre { background: #f2f4f7; padding: 8px; border-radius: 4px; white-space: pre-wrap; font-size: 7pt; }
 pre code { background: none; padding: 0; font-size: 7pt; }
+img { max-width: 100%; }
 blockquote { border-left: 3px solid #1F3A5F; margin-left: 0; padding-left: 10px; color: #444; }
 .footer { margin-top: 24px; font-size: 7.5pt; color: #888; }
 """
@@ -43,7 +44,7 @@ with tempfile.TemporaryDirectory() as tmp:
         body = markdown.markdown(src.read_text(encoding="utf-8"),
                                  extensions=["tables", "fenced_code", "sane_lists"])
         page = (f"<!doctype html><html><head><meta charset='utf-8'><title>{html.escape(src.stem)}</title>"
-                f"<style>{CSS}</style></head><body>{body}"
+                f"<base href='{src.parent.as_uri()}/'><style>{CSS}</style></head><body>{body}"
                 f"<div class='footer'>FinTrack · CS3383 Group Project · source: {html.escape(rel)}</div>"
                 f"</body></html>")
         html_file = Path(tmp) / (src.stem + ".html")

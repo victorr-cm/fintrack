@@ -86,3 +86,24 @@ one instance of each service and passes it in (constructor dependency injection)
 | [008](adr/ADR-008-undo-command.md) | Undo with Command pattern | Proposed |
 | [009](adr/ADR-009-build-maven-junit-jacoco.md) | Maven + JUnit 5 + JaCoCo, no runtime deps | Proposed |
 | [010](adr/ADR-010-immutable-domain.md) | Immutable domain objects | Accepted |
+
+## 7. UML diagrams
+Sources are in `uml/*.puml`, rendered to PNG next to them.
+
+### Use case diagram
+![Use case diagram](uml/use_case.png)
+
+### Full system class diagram
+![Class overview](uml/class_overview.png)
+
+### Core packages class diagram (domain, categorisation, budget)
+![Core class diagram](uml/class_core.png)
+
+### Sequence: UC-01 Import bank statement
+![Import sequence](uml/seq_import.png)
+
+### Sequence: UC-03 Add rule and recategorise
+![Rule sequence](uml/seq_add_rule_recategorise.png)
+
+### Sequence: UC-06 Expense crosses a budget threshold
+![Budget alert sequence](uml/seq_set_budget_alert.png)
