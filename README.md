@@ -1,51 +1,38 @@
-# Finance Tracker
+# FinTrack: Personal Finance Tracker
 
-Version: 0.1.0 (in development)
+Version: 0.1.0 (in development) · CS3383 Group Project, Semester A 2026/27
 
-CS3383 AI for Software Engineering, Group Project, Semester A 2026/27.
+A Java 17 command-line app that imports bank statements (CSV), categorises transactions with
+user-defined rules, tracks monthly budgets with alerts at 80% and 100%, and produces monthly reports.
+All data stays on your computer.
 
 ## Team
-
 | Name | Role |
 |---|---|
-| _TBD_ | Project Manager |
-| _TBD_ | _TBD_ |
-| _TBD_ | _TBD_ |
-
-## Description
-
-A personal finance tracker. _(Scope to be defined in `Docs/requirements/`.)_
+| P1 | Requirements & Design (Person 1) |
+| _TBD_ | Implementation (Person 2) |
+| _TBD_ | Testing (Person 3) |
+| _TBD_ | Plan, Bugs & Presentation (Person 4) |
 
 ## Requirements
+Java 17 or later. Maven 3.9+ (or the Maven bundled with IntelliJ) to build.
 
-- Java 17 or later (JRE to run, JDK to build)
-
-## Installation
-
-No installation needed. The executable jar is provided in `Release/`.
+## Build and test
+```
+cd Source
+mvn verify            # compile, run all tests, coverage report in target/site/jacoco/index.html
+mvn package           # builds target/FinTrack.jar
+```
 
 ## Usage
+_To be completed with the CLI release (see `Docs/HANDOVER_Person2.md`)._
 
-```
-java -jar Release/finance-tracker.jar
-```
-
-_Usage example: TBD._
-
-## Development
-
-The Maven project lives in `Source/`. The Maven Wrapper downloads Maven automatically.
-
-| Task | Windows (PowerShell) | Linux/macOS |
-|---|---|---|
-| Build + test + coverage | `cd Source; .\mvnw.cmd verify` | `cd Source && ./mvnw verify` |
-| Coverage report | open `Source/target/site/jacoco/index.html` | same |
-| Build the release jar | `.\mvnw.cmd package` then copy `target/finance-tracker.jar` to `Release/` | same |
-
-See [AGENTS.md](AGENTS.md) for the team workflow and conventions.
+## Documentation
+- Shared context and business rules: [CONTEXT.md](CONTEXT.md)
+- Requirements, architecture, ADRs, UML: [Docs/design/](Docs/design/) (PDF copies in [Docs/pdf/](Docs/pdf/))
+- Handover for implementation: [Docs/HANDOVER_Person2.md](Docs/HANDOVER_Person2.md)
 
 ## Version history
-
 | Version | Date | Changes / bug fixes |
 |---|---|---|
-| 0.1.0 | _TBD_ | Initial version |
+| 0.1.0 | 2026-11-21 | Requirements, design, UML; domain, categorisation and budget modules with tests |

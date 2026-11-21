@@ -2,4 +2,11 @@
 **/target/
 .idea/
 *.iml
+.vscode/
 fintrack-data/
+~$*
+
+# Personal AI tool files (may contain keys or personal paths)
+opencode.json
+CLAUDE.md
+.claude/
