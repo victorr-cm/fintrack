@@ -6,6 +6,7 @@ import fintrack.budget.BudgetTracker;
 import fintrack.categorisation.CategorisationRule;
 import fintrack.categorisation.Categoriser;
 import fintrack.command.CommandHistory;
+import fintrack.command.TransactionFilter;
 import fintrack.command.UndoableCommand;
 import fintrack.domain.Category;
 import fintrack.domain.Money;
@@ -127,6 +128,11 @@ public final class FinanceService {
 
     public List<Transaction> transactions() {
         return repo.findAll();
+    }
+
+    /** FR-12 / UC-09: the transactions matching the filter, oldest first like {@link #transactions()}. */
+    public List<Transaction> find(TransactionFilter filter) {
+        return repo.findAll().stream().filter(filter::matches).toList();
     }
 
     // ---- rules -------------------------------------------------------------------------------------

@@ -3,6 +3,7 @@ package fintrack.cli;
 import fintrack.budget.BudgetSnapshot;
 import fintrack.categorisation.CategorisationRule;
 import fintrack.categorisation.RuleFactory;
+import fintrack.command.TransactionFilter;
 import fintrack.domain.Category;
 import fintrack.domain.Money;
 import fintrack.domain.Transaction;
@@ -20,10 +21,12 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -77,13 +80,16 @@ public final class Commands {
             requireAtLeast(args, 2, commands.get("categorise"));
             out.println("Categorised " + row(service.setCategory(args.get(0), Category.of(join(args, 1)))));
         });
-        add(commands, "list", "list [month <yyyy-mm>] [category <name>] [search <text>]   e.g. list", args -> {
-            if (!args.isEmpty()) {
-                out.println("Not available yet: list filters arrive with issue #8");
-                return;
-            }
-            printList(out, service.transactions());
-        });
+        add(commands, "list",
+                "list [month <yyyy-mm>] [category <name>] [search <text>]   e.g. list month 2026-11 category Groceries search tesco",
+                args -> {
+                    List<Transaction> found = service.find(filter(args, commands.get("list")));
+                    if (found.isEmpty() && !args.isEmpty()) {
+                        out.println("No transactions found");
+                        return;
+                    }
+                    printList(out, found);
+                });
         add(commands, "rule", String.join("\n",
                 "rule add keyword <text> <category> [--priority <n>]   e.g. rule add keyword \"pret a manger\" \"Eating Out\"",
                 "rule add amount <income|expense> <min> <max> <category> [--priority <n>]   e.g. rule add amount income 1000 5000 Salary",
@@ -173,6 +179,33 @@ public final class Commands {
             }
             default -> throw usageError(usage, sub);
         }
+    }
+
+    /** {@code month <yyyy-mm>}, {@code category <name>}, {@code search <text>}: any order, each at most once (L1). */
+    private static TransactionFilter filter(List<String> args, CliCommand usage) {
+        TransactionFilter filter = TransactionFilter.all();
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < args.size(); i += 2) {
+            String key = args.get(i).toLowerCase(Locale.ROOT);
+            if (!List.of("month", "category", "search").contains(key)) {
+                throw usageError(usage);
+            }
+            // "list search month": the next word is a keyword, not the value
+            if (i + 1 >= args.size() || List.of("month", "category", "search")
+                    .contains(args.get(i + 1).toLowerCase(Locale.ROOT))) {
+                throw new IllegalArgumentException(key + " needs a value");
+            }
+            if (!seen.add(key)) {
+                throw new IllegalArgumentException(key + " given twice");
+            }
+            String value = args.get(i + 1);
+            filter = switch (key) {
+                case "month" -> filter.month(month(value));
+                case "category" -> filter.category(Category.of(value));
+                default -> filter.search(value);
+            };
+        }
+        return filter;
     }
 
     /** Removes {@code --priority n} from the arguments and returns n, or null if absent. */

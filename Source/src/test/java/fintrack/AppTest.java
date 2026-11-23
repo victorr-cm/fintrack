@@ -337,11 +337,37 @@ class AppTest {
         assertTrue(after.contains("Nothing to undo"), "history is not kept across sessions:\n" + after);
     }
 
-    @ParameterizedTest(name = "{0}")
-    @CsvSource(delimiter = '|', value = {
-            "list month 2026-11       | Not available yet: list filters arrive with issue #8"})
-    @DisplayName("TC-CLI-10 commands owned by other issues answer clearly instead of failing (decision C2)")
-    void commandsFromOtherIssues(String input, String expected) {
-        assertTrue(session(input).contains(expected));
+    @Test
+    @DisplayName("TC-FLT-07 list with filters in any order, newest first; no match says so (UC-09, FR-12)")
+    void listWithFilters() {
+        String output = session(
+                "import samples/nov_generic.csv",
+                "list search tesco category Groceries month 2026-11",
+                "list search \"pret a\"",
+                "list search aldi");
+
+        int start = output.indexOf("fintrack> ", output.indexOf("Imported"));
+        String tescoList = output.substring(start, output.indexOf("fintrack> ", start + 1));
+        assertEquals(4, tescoList.split("TESCO", -1).length - 1, tescoList);
+        assertFalse(tescoList.contains("Sainsbury"), tescoList);
+        assertTrue(tescoList.indexOf("2026-11-18") < tescoList.indexOf("2026-11-02"), "newest first:\n" + tescoList);
+        assertTrue(output.contains("Pret A Manger, Station Rd"), output);
+        assertTrue(output.contains("No transactions found"), output);
+    }
+
+    @ParameterizedTest(name = "[{0}] -> {1}")
+    @CsvSource(delimiter = ';', value = {
+            "list colour red                        ; Error: Usage: list [month <yyyy-mm>] [category <name>] [search <text>]",
+            "list month                             ; Error: month needs a value",
+            "list search month 2026-11              ; Error: search needs a value",
+            "list MONTH 2026-11                     ; No transactions found",
+            "list month 2026-11 month 2026-10       ; Error: month given twice",
+            "list month 2026-13                     ; Error: bad month '2026-13' (use yyyy-mm)",
+            "list search \"\"                         ; Error: Search text is empty"})
+    @DisplayName("TC-FLT-07 bad filters give one clear error (decision L1)")
+    void badFilters(String input, String expected) {
+        String output = session(input);
+
+        assertTrue(output.contains(expected), output);
     }
 }

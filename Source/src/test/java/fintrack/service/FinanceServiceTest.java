@@ -8,6 +8,7 @@ import fintrack.categorisation.CategorisationRule;
 import fintrack.categorisation.Categoriser;
 import fintrack.categorisation.RuleFactory;
 import fintrack.command.CommandHistory;
+import fintrack.command.TransactionFilter;
 import fintrack.domain.Category;
 import fintrack.domain.Money;
 import fintrack.domain.Transaction;
@@ -437,6 +438,21 @@ class FinanceServiceTest {
         service.exportReport(NOV, file, new TextReportFormatter(), true);
         assertTrue(Files.readString(file).startsWith("Report 2026-11"));
         assertEquals(pushed, history.size());
+    }
+
+    @Test
+    @DisplayName("TC-FLT-06 find on the imported sample: November, Groceries, 'tesco' gives the 4 TESCO rows (UC-09)")
+    void findOnSample() throws IOException {
+        service.addRule(keyword("tesco", "Groceries"), null);
+        service.addRule(keyword("sainsbury", "Groceries"), null);
+        service.importStatement(GENERIC_SAMPLE);
+
+        List<Transaction> found = service.find(
+                TransactionFilter.all().month(NOV).category(GROCERIES).search("tesco"));
+
+        assertEquals(List.of("23.45", "14.10", "41.30", "38.75"),
+                found.stream().map(t -> t.amount().toString()).toList());
+        assertEquals(15, service.find(TransactionFilter.all()).size());
     }
 
     @Test
