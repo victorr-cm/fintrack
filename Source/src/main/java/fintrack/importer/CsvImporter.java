@@ -31,6 +31,10 @@ public final class CsvImporter {
      * @throws IOException              if the file cannot be read
      */
     public ImportResult read(Path file) throws IOException {
+        if (Files.isDirectory(file)) {
+            // Bug #23: reading a folder fails with an IOException whose message is only the path
+            throw new IllegalArgumentException(file + " is a folder; give the path of a CSV file");
+        }
         List<String> lines = readUtf8(file);
         int headerIndex = firstNonBlank(lines);
         if (headerIndex < 0) {

@@ -402,3 +402,11 @@ logged with the course Bug report template (#19-#23).
 - **AI mistake caught by the AI itself before running:** its first remainder check was off by a factor of 100 (the
   150.00 boundary case would also have caught it); rewritten as `spent × 100 mod limit ≠ 0`.
 - Result: `mvn test` → 301 tests, 0 failures; issue steps replayed on the jar: "101% … EXCEEDED".
+- Human review: Victor was asked to decide whether "round up only when exceeded" is acceptable and merged the PR.
+
+### #23 Importing a folder gave an unclear error (minor)
+
+- **Fix:** `CsvImporter.read` checks for a folder first: "samples is a folder; give the path of a CSV file".
+  Smallest fix (W07): other unclear `IOException` messages were left unchanged.
+- **Regression tests first:** TC-BUG-23 in `CsvImporterTest` and a new TC-CLI-05 row; both failed before the fix.
+- Result: `mvn test` → 303 tests, 0 failures; issue steps replayed on the jar.

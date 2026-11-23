@@ -129,6 +129,7 @@ class AppTest {
             "budget set Groceries abc                     ; Error: Not a valid amount: abc",
             "budget list 2026-13                          ; Error: bad month '2026-13' (use yyyy-mm)",
             "import missing.csv                           ; Error: File not found: missing.csv",
+            "import samples                               ; Error: samples is a folder; give the path of a CSV file",
             "rule add keyword \"pret a manger             ; Error: unclosed quote"})
     @DisplayName("TC-CLI-05 bad input prints one clear error and the app keeps running (NFR-05)")
     void badInputNeverCrashes(String input, String expected) {

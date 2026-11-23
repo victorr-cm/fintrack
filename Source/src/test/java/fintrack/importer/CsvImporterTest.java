@@ -274,6 +274,14 @@ class CsvImporterTest {
     }
 
     @Test
+    @DisplayName("TC-BUG-23 regression: importing a folder says it is a folder instead of only its name")
+    void importFolder() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> importer.read(dir));
+
+        assertEquals(dir + " is a folder; give the path of a CSV file", e.getMessage());
+    }
+
+    @Test
     @DisplayName("TC-IMP-17 Windows line endings (CRLF) import normally")
     void crlfLineEndings() throws IOException {
         Path file = dir.resolve("crlf.csv");
