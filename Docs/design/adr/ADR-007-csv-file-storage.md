@@ -1,5 +1,5 @@
 # ADR-007: Local CSV files behind a Repository, auto-saved atomically
-**Status:** Proposed (accepted once the co-deciders approve the handover PR) · **Date:** 2026-11-21 · **Deciders:** P1, P2
+**Status:** Accepted (P2 approved the handover PR #10 on 2026-11-21) · **Date:** 2026-11-21 · **Deciders:** P1, P2
 
 **Context.** Data must survive restarts (FR-11), stay local (NFR-02) and be inspectable for the
 demo and debugging. No external libraries (ADR-009).

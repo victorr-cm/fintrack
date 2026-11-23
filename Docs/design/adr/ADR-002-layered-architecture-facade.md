@@ -1,5 +1,5 @@
 # ADR-002: Layered architecture with a FinanceService facade
-**Status:** Proposed (accepted once the co-deciders approve the handover PR) · **Date:** 2026-11-21 · **Deciders:** P1, P2
+**Status:** Accepted (P2 approved the handover PR #10 on 2026-11-21) · **Date:** 2026-11-21 · **Deciders:** P1, P2
 
 **Context.** Five people code in parallel over a few days. If the CLI called the domain directly,
 every feature would edit the same classes and cause merge conflicts.
