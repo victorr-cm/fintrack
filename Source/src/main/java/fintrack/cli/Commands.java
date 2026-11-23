@@ -159,7 +159,7 @@ public final class Commands {
                         rest.subList(1, rest.size()).toArray(String[]::new));
                 service.addRule(rule, priority);
                 int position = priority == null ? service.rules().size() - 1 : priority;
-                out.println("Rule " + position + " added: " + rule.describe());
+                out.println("Rule " + position + " added: " + service.rules().get(position).describe());
             }
             case "list" -> {
                 List<CategorisationRule> rules = service.rules();
@@ -233,7 +233,7 @@ public final class Commands {
                 if (args.size() != 3) {
                     throw usageError(usage, sub);
                 }
-                Category category = Category.of(args.get(1));
+                Category category = service.knownSpelling(Category.of(args.get(1)));
                 Money limit = Money.parse(args.get(2));
                 service.setBudget(category, limit, currentMonth);
                 out.println("Budget for " + category + " set to " + limit + " per month");
@@ -242,7 +242,7 @@ public final class Commands {
                 if (args.size() != 2) {
                     throw usageError(usage, sub);
                 }
-                Category category = Category.of(args.get(1));
+                Category category = service.knownSpelling(Category.of(args.get(1)));
                 out.println(service.removeBudget(category)
                         ? "Budget for " + category + " removed"
                         : "No budget for " + category);

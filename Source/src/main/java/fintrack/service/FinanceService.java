@@ -5,6 +5,7 @@ import fintrack.budget.BudgetSnapshot;
 import fintrack.budget.BudgetTracker;
 import fintrack.categorisation.CategorisationRule;
 import fintrack.categorisation.Categoriser;
+import fintrack.categorisation.RuleFactory;
 import fintrack.command.CommandHistory;
 import fintrack.command.TransactionFilter;
 import fintrack.command.UndoableCommand;
@@ -29,11 +30,13 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Facade: the only class the CLI talks to (ADR-002). Every change follows one pipeline, in {@link #run}:
@@ -120,7 +123,7 @@ public final class FinanceService {
     /** FR-06: the category is locked against later rules (BR-4). */
     public Transaction setCategory(String idPrefix, Category category) throws IOException {
         Transaction old = repo.findByIdPrefix(idPrefix);
-        Transaction updated = old.withManualCategory(category);
+        Transaction updated = old.withManualCategory(knownSpelling(category));
         run(command("categorise " + old.id() + " " + category, () -> repo.replace(updated), () -> repo.replace(old)),
                 Set.of(old.month()));
         return updated;
@@ -128,6 +131,18 @@ public final class FinanceService {
 
     public List<Transaction> transactions() {
         return repo.findAll();
+    }
+
+    /** BR-8: the spelling already in use for this category (budgets, then rules, then transactions), else its own. */
+    public Category knownSpelling(Category category) {
+        return Stream.of(
+                        budgets.budgets().keySet().stream(),
+                        categoriser.rules().stream().map(CategorisationRule::category),
+                        repo.findAll().stream().map(Transaction::category))
+                .flatMap(known -> known)
+                .filter(category::equals) // Category.equals ignores case
+                .findFirst()
+                .orElse(category);
     }
 
     /** FR-12 / UC-09: the transactions matching the filter, oldest first like {@link #transactions()}. */
@@ -138,8 +153,8 @@ public final class FinanceService {
     // ---- rules -------------------------------------------------------------------------------------
 
     /** FR-04. {@code priorityOrNull} is 0-based (0 = tried first); null adds the rule last. */
-    public void addRule(CategorisationRule rule, Integer priorityOrNull) throws IOException {
-        Objects.requireNonNull(rule, "rule");
+    public void addRule(CategorisationRule newRule, Integer priorityOrNull) throws IOException {
+        CategorisationRule rule = withKnownSpelling(Objects.requireNonNull(newRule, "rule"));
         int size = categoriser.rules().size();
         int priority = priorityOrNull == null ? size : priorityOrNull;
         if (priority < 0 || priority > size) {
@@ -196,7 +211,8 @@ public final class FinanceService {
      * FR-07. {@code currentMonth} comes from the CLI (the only layer allowed to read the clock) and is the
      * month evaluated for an alert (UC-04).
      */
-    public void setBudget(Category category, Money limit, YearMonth currentMonth) throws IOException {
+    public void setBudget(Category newCategory, Money limit, YearMonth currentMonth) throws IOException {
+        Category category = knownSpelling(newCategory);
         Money old = budgets.budgets().get(category);
         run(command("budget " + category + " " + limit,
                 () -> budgets.setBudget(category, limit),
@@ -338,6 +354,17 @@ public final class FinanceService {
 
     private void save() throws IOException {
         store.save(new AppData(repo.findAll(), categoriser.rules(), budgets.budgets()));
+    }
+
+    /** The same rule with the category spelled as already in use (BR-8), rebuilt through the factory. */
+    private CategorisationRule withKnownSpelling(CategorisationRule rule) {
+        Category spelled = knownSpelling(rule.category());
+        if (spelled.name().equals(rule.category().name())) {
+            return rule;
+        }
+        String[] spec = RuleFactory.toSpec(rule);
+        spec[spec.length - 1] = spelled.name();
+        return RuleFactory.create(spec[0], Arrays.copyOfRange(spec, 1, spec.length));
     }
 
     private void restoreBudget(Category category, Money old) {
