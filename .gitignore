@@ -10,3 +10,6 @@ fintrack-data/
 opencode.json
 CLAUDE.md
 .claude/
+
+# Word / Excel lock files
+~$*
