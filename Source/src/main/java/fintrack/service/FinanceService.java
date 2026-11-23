@@ -13,6 +13,10 @@ import fintrack.domain.Transaction;
 import fintrack.domain.TransactionType;
 import fintrack.importer.CsvImporter;
 import fintrack.importer.ImportResult;
+import fintrack.report.MonthlyReport;
+import fintrack.report.ReportFormatter;
+import fintrack.report.ReportGenerator;
+import fintrack.storage.ReportFile;
 import fintrack.storage.AppData;
 import fintrack.storage.FileStore;
 import fintrack.storage.InMemoryTransactionRepository;
@@ -44,6 +48,7 @@ public final class FinanceService {
     private final CsvImporter importer;
     private final FileStore store;
     private final CommandHistory history;
+    private final ReportGenerator reports = new ReportGenerator(); // stateless, so not injected
 
     public FinanceService(TransactionRepository repo, Categoriser categoriser, BudgetTracker budgets,
                           CsvImporter importer, FileStore store, CommandHistory history) {
@@ -210,6 +215,24 @@ public final class FinanceService {
 
     public void addBudgetListener(BudgetListener listener) {
         budgets.addListener(listener);
+    }
+
+    // ---- reports -----------------------------------------------------------------------------------
+
+    /** FR-09 / UC-05. */
+    public MonthlyReport report(YearMonth month) {
+        List<Transaction> all = repo.findAll();
+        return reports.generate(month, all, budgets.snapshot(month, all));
+    }
+
+    public boolean exportFileExists(Path file) {
+        return ReportFile.exists(file);
+    }
+
+    /** FR-10 / UC-07. Not a data change, so it is not undoable and saves nothing. */
+    public void exportReport(YearMonth month, Path file, ReportFormatter formatter, boolean overwrite)
+            throws IOException {
+        ReportFile.write(file, formatter.format(report(month)), overwrite);
     }
 
     /** FR-13 arrives with issue #7 (P4): pop the last command, undo it, save. */

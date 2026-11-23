@@ -15,6 +15,10 @@ import fintrack.domain.TransactionType;
 import fintrack.importer.CsvImporter;
 import fintrack.importer.DebitCreditCsvFormat;
 import fintrack.importer.GenericCsvFormat;
+import fintrack.report.CategoryTotal;
+import fintrack.report.CsvReportFormatter;
+import fintrack.report.MonthlyReport;
+import fintrack.report.TextReportFormatter;
 import fintrack.storage.AppData;
 import fintrack.storage.FileStore;
 import fintrack.storage.InMemoryTransactionRepository;
@@ -397,6 +401,41 @@ class FinanceServiceTest {
             assertEquals(before, state());
         }
         assertTrue(events.isEmpty());
+        assertEquals(pushed, history.size());
+    }
+
+    @Test
+    @DisplayName("TC-SVC-13 the report of the imported sample matches the hand-computed totals (FR-09)")
+    void reportOfSample() throws IOException {
+        service.addRule(keyword("tesco", "Groceries"), null);
+        service.addRule(keyword("sainsbury", "Groceries"), null);
+        service.setBudget(GROCERIES, Money.parse("180"), NOV);
+        service.importStatement(GENERIC_SAMPLE);
+
+        MonthlyReport report = service.report(NOV);
+
+        assertEquals(Money.parse("1820.00"), report.income());    // 1500.00 + 320.00
+        assertEquals(Money.parse("894.52"), report.expenses());   // 13 expense rows, bad row and duplicate excluded
+        assertEquals(Money.parse("925.48"), report.net());
+        assertEquals(new CategoryTotal(GROCERIES, Money.parse("149.40")), report.expensesByCategory().get(1));
+        assertEquals(Money.parse("149.40"), report.budgets().get(0).spent());
+    }
+
+    @Test
+    @DisplayName("TC-SVC-13 export writes the chosen format, refuses to overwrite unless allowed, and changes no data")
+    void exportReport() throws IOException {
+        add("2026-11-02", "23.45", "TESCO STORES");
+        Path file = dir.resolve("report.csv");
+        int pushed = history.size();
+
+        service.exportReport(NOV, file, new CsvReportFormatter(), false);
+
+        assertTrue(service.exportFileExists(file));
+        assertTrue(Files.readString(file).contains("2026-11,summary,expenses,23.45,,,"));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.exportReport(NOV, file, new TextReportFormatter(), false));
+        service.exportReport(NOV, file, new TextReportFormatter(), true);
+        assertTrue(Files.readString(file).startsWith("Report 2026-11"));
         assertEquals(pushed, history.size());
     }
 
