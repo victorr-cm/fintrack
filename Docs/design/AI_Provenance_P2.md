@@ -269,3 +269,44 @@ shown as a date in Excel" part of finding 2 (cosmetic; the value is correct).
 | Reviewed against 4 points: month filtering and income/expense separation in `ReportGenerator`, the CSV injection guard (names only, never numbers), overwrite only after a 'y' in `ReportFile` and the `export` command, and ran `report`/`export` in the real application. No changes needed | Human check before merging, since the PR is self-merged |
 
 **Result observed:** `mvn test` → 243 tests, 0 failures; `fintrack.report` + `ReportFile` 98.8% line / 94.4% branch.
+
+## #7 Undo (`fintrack.command`, `FinanceService.undo`, branch `feat/7-undo`)
+
+Issue #7 was assigned to P4; Victor (P2) implemented it because no work had started by the feature freeze.
+
+### What the AI generated
+
+| File | AI-generated? | Human role |
+|---|---|---|
+| `command/CommandHistory` (stack, max 50, `pop`), `FinanceService.canUndo/undo`, `undo` command | yes | Decided U1 and U3; reversed U2 after the review (below) |
+| Tests TC-UND-01..08, TC-CLI-14 | yes | Approved before the build |
+
+### Human decisions
+
+- **U1** `CommandHistory` exposes `push/pop/size`; the undo-with-save logic lives in `FinanceService.undo()`, because
+  it must save and revert like every other change (F1). Class diagram: `CommandHistory.undo()` becomes `pop()`.
+- **U3** the commands stay as the service's internal commands (not in the diagram) instead of ten new classes.
+- **U2 reversed.** First decision: undo prints no budget alert. The fresh review showed this breaks BR-6: add 120 on a
+  budget of 100 (EXCEEDED alert), undo, add 120 again → no alert, while the same sequence with `delete` does alert.
+  Victor reversed U2: undo now evaluates the months the change touched, like any other change.
+
+### "AI said X, we changed it to Y because Z"
+
+1. **Undo and BR-6** (above). Fix: each change in the history remembers its months (`Recorded`), and undo evaluates
+   them. Evidence: TC-UND-08; **mutation check**: removing that evaluation makes TC-UND-08 fail.
+2. **A failed undo lost the command.** If `undo()` threw, the popped command disappeared from the history; it is now
+   pushed back. If a failed save cannot be redone either, it is not offered again (state unknown).
+
+### Fresh-context AI review
+
+5 findings, 0 blockers. Accepted 4 (BR-6 after undo, lost command on a failed undo, retry test after a failed save,
+`undo extra` usage test). Known limitations: undoing `budget remove` with two or more budgets, or undoing a delete,
+changes the display order (budgets / same-date transactions); values are restored exactly.
+
+### Human review (Victor)
+
+| What I checked or changed | Why |
+|---|---|
+| Reviewed against 4 points: the `undo()` flow (pop, undo, save, redo on a failed save, then evaluate), `Recorded` keeping the months of each change, the 50 limit in `CommandHistory`, and tried undo in the real application. Reversed decision U2 after the review showed it broke BR-6 | Human check before merging, since the PR is self-merged |
+
+**Result observed:** `mvn test` → 254 tests, 0 failures; `fintrack.command` 100% line; `fintrack.service` 96.4% line / 93.2% branch.
