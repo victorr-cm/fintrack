@@ -235,9 +235,40 @@ public final class FinanceService {
         ReportFile.write(file, formatter.format(report(month)), overwrite);
     }
 
-    /** FR-13 arrives with issue #7 (P4): pop the last command, undo it, save. */
-    public String undo() {
-        throw new UnsupportedOperationException("Undo is not available yet (issue #7)");
+    public boolean canUndo() {
+        return history.size() > 0;
+    }
+
+    /**
+     * FR-13 / UC-08: reverses the last change and saves; returns what was undone. Same guarantee as {@link #run}:
+     * if saving fails, the change is re-applied and stays undoable (BR-10). Like any change, it then evaluates the
+     * budgets of the months it touched, so BR-6 behaves the same after an undo as after a delete.
+     *
+     * @throws IllegalArgumentException if there is nothing to undo
+     */
+    public String undo() throws IOException {
+        UndoableCommand last = history.pop().orElseThrow(() -> new IllegalArgumentException("Nothing to undo"));
+        try {
+            last.undo();
+        } catch (RuntimeException e) {
+            history.push(last); // nothing was reversed, so it can still be undone
+            throw e;
+        }
+        try {
+            save();
+        } catch (IOException | RuntimeException e) {
+            try {
+                last.execute();
+                history.push(last);
+            } catch (RuntimeException redoFailure) {
+                e.addSuppressed(redoFailure); // state unknown: do not offer to undo it again
+            }
+            throw e;
+        }
+        if (last instanceof Recorded recorded) {
+            evaluate(recorded.months());
+        }
+        return last.description();
     }
 
     // ---- the pipeline ------------------------------------------------------------------------------
@@ -257,9 +288,31 @@ public final class FinanceService {
             }
             throw e;
         }
-        history.push(command);
-        for (YearMonth month : affectedMonths) {
+        history.push(new Recorded(command, Set.copyOf(affectedMonths)));
+        evaluate(affectedMonths);
+    }
+
+    private void evaluate(Set<YearMonth> months) {
+        for (YearMonth month : months) {
             budgets.evaluate(month, repo.findAll()); // listeners print alerts here (Observer, BR-6)
+        }
+    }
+
+    /** A command as kept in the history, with the months it touched, so an undo can evaluate the same months. */
+    private record Recorded(UndoableCommand command, Set<YearMonth> months) implements UndoableCommand {
+        @Override
+        public void execute() {
+            command.execute();
+        }
+
+        @Override
+        public void undo() {
+            command.undo();
+        }
+
+        @Override
+        public String description() {
+            return command.description();
         }
     }
 
