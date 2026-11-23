@@ -390,3 +390,15 @@ logged with the course Bug report template (#19-#23).
 - **AI mistake caught by the AI itself:** in the #27 issue text it first wrote a commit id it had not checked; it
   verified with `git rev-parse` and corrected it.
 - Result: `mvn test` → 294 tests, 0 failures; issue steps replayed on the jar: only "Food" is shown.
+- Human review: Victor was asked to review `knownSpelling`/`withKnownSpelling` and merged the PR.
+
+### #22 Budget percentage rounded down: 100.40 of 100 showed "100% EXCEEDED" (minor)
+
+- **Fix:** `BudgetSnapshot.percentUsed` (P1's class) rounds down, except when EXCEEDED, where it rounds up. The number
+  now always agrees with the status: OK < 80, WARNING 80-100, EXCEEDED ≥ 101 (so 100.40 shows 101%). One decimal
+  place was rejected because 100.04 would still show "100.0%" next to EXCEEDED.
+- **Regression test first:** TC-BUG-22 in the new `BudgetSnapshotTest`, boundaries 79.99 / 80.00 / 99.99 / 100.00 /
+  100.01 / 100.40 / 150.00; the two cases just above 100 failed before the fix.
+- **AI mistake caught by the AI itself before running:** its first remainder check was off by a factor of 100 (the
+  150.00 boundary case would also have caught it); rewritten as `spent × 100 mod limit ≠ 0`.
+- Result: `mvn test` → 301 tests, 0 failures; issue steps replayed on the jar: "101% … EXCEEDED".
