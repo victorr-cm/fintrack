@@ -28,23 +28,25 @@ infrastructure modules (importer, storage). Dependencies only point downwards.
 | `domain` | Value objects + invariants (BR-1, 2, 8) | `Money`, `Category`, `Transaction`, `TransactionType` | ✔ |
 | `categorisation` | Rules + engine (BR-3, 4) | `CategorisationRule`, `KeywordRule`, `AmountRangeRule`, `RuleFactory`, `Categoriser` | ✔ |
 | `budget` | Limits, status, alerts (BR-5, 6) | `BudgetTracker`, `BudgetStatus`, `BudgetSnapshot`, `BudgetEvent`, `BudgetListener`, `PrintingBudgetListener` | ✔ |
-| `importer` | CSV → `Transaction` (BR-9) | `CsvParser`, `BankCsvFormat`, `GenericCsvFormat`, `DebitCreditCsvFormat`, `CsvImporter`, `ImportResult`, `RowError` | P2 |
-| `storage` | Persistence (BR-10) | `TransactionRepository`, `InMemoryTransactionRepository`, `FileStore`, `AppData` | P2 |
-| `service` | Use-case coordination, duplicates (BR-7) | `FinanceService`, `ImportSummary` | P2 |
-| `cli` | Parse input, print output | `App`, `CommandLoop`, `Tokenizer`, `CliCommand` | P2 |
-| `report` | Monthly totals + formats | `ReportGenerator`, `MonthlyReport`, `ReportFormatter`, `TextReportFormatter`, `CsvReportFormatter` | P3 |
-| `command` | Undo | `UndoableCommand`, `CommandHistory`, concrete commands | P4 |
+| `importer` | CSV → `Transaction` (BR-9) | `CsvParser`, `BankCsvFormat`, `GenericCsvFormat`, `DebitCreditCsvFormat`, `CsvImporter`, `ImportResult`, `RowError` | ✔ |
+| `storage` | Persistence (BR-10), report export | `TransactionRepository`, `InMemoryTransactionRepository`, `FileStore`, `AppData`, `ReportFile` | ✔ |
+| `service` | Use-case coordination, duplicates (BR-7) | `FinanceService`, `ImportSummary` | ✔ |
+| `cli` | Parse input, print output | `App`, `CommandLoop`, `Tokenizer`, `CliCommand`, `Commands`, `Confirm` | ✔ |
+| `report` | Monthly totals + formats | `ReportGenerator`, `MonthlyReport`, `CategoryTotal`, `ReportFormatter`, `TextReportFormatter`, `CsvReportFormatter` | ✔ |
+| `command` | Undo, list filter | `UndoableCommand`, `CommandHistory`, `TransactionFilter` (the commands are small internal classes of `FinanceService`) | ✔ |
 
 Exact signatures for P2's packages are in `Docs/HANDOVER_Person2.md` §4.
 
 ## 3. Runtime flow of a changing command
 Every command that changes data follows the same path inside `FinanceService`:
 1. validate input (domain constructors throw `IllegalArgumentException`),
-2. run it as an `UndoableCommand` and push it to `CommandHistory`,
-3. categorise any new or changed transactions,
-4. `budgetTracker.evaluate(month, all)` for each affected month → listeners print alerts,
-5. `fileStore.save(...)`.
-If step 1 or 2 fails, nothing is saved (BR-10). Sequence diagrams: `uml/seq_import.png`,
+2. categorise any new or changed transactions,
+3. execute it as an `UndoableCommand`,
+4. `fileStore.save(...)`; if saving fails, the command is undone in memory and the error is rethrown,
+5. push it to `CommandHistory`,
+6. `budgetTracker.evaluate(month, all)` for each affected month → listeners print alerts.
+A failed command changes nothing in memory or on disk, and no alert is printed for a change that was not kept (BR-10).
+`undo` uses the same save-or-revert step, then evaluates the same months. (Updated 2026-11-23: saving now comes before the alerts; see `Docs/design/AI_Provenance_P2.md`, decision F1.) Sequence diagrams: `uml/seq_import.png`,
 `uml/seq_add_rule_recategorise.png`, `uml/seq_set_budget_alert.png`.
 
 ## 4. Data files (`./fintrack-data/`, override with `--data <dir>`)

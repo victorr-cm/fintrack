@@ -1,5 +1,5 @@
 # ADR-001: Console application in Java 17
-**Status:** Proposed (accepted once the co-deciders approve the handover PR) · **Date:** 2026-11-21 · **Deciders:** P1, P2
+**Status:** Accepted (P2 approved the handover PR #10 on 2026-11-21) · **Date:** 2026-11-21 · **Deciders:** P1, P2
 
 **Context.** The course requires Java source, JUnit tests and a runnable `.jar`/`.bat`. We have
 about one week of build time. GUI code is slow to write and hard to unit test.

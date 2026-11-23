@@ -3,9 +3,9 @@
 skinparam shadowing false
 skinparam classAttributeIconSize 0
 hide empty members
-title FinTrack: full system class diagram (green = implemented, white = planned)
+title FinTrack: full system class diagram (as built, 2026-11-23; all packages implemented and tested)
 
-package "cli (P2)" as cli {
+package "cli" as cli #DDF2DD {
   class App {
     + {static} main(String[])
   }
@@ -20,8 +20,14 @@ package "cli (P2)" as cli {
     + usage() : String
     + run(List<String> args)
   }
+  class Commands {
+    + {static} all(service, out, today, confirm) : Map<String, CliCommand>
+  }
+  interface Confirm {
+    + ask(question) : boolean
+  }
 }
-package "service (P2)" as service {
+package "service" as service #DDF2DD {
   class FinanceService <<facade>> {
     + importStatement(Path) : ImportSummary
     + addTransaction(date, type, amount, desc) : Transaction
@@ -31,18 +37,24 @@ package "service (P2)" as service {
     + addRule(rule, Integer priority)
     + removeRule(int) : CategorisationRule
     + recategoriseAll() : int
-    + setBudget(Category, Money)
+    + setBudget(Category, Money, YearMonth)
     + removeBudget(Category) : boolean
     + budgetStatus(YearMonth) : List<BudgetSnapshot>
     + find(TransactionFilter) : List<Transaction>
+    + transactions() : List<Transaction>
+    + knownSpelling(Category) : Category
     + report(YearMonth) : MonthlyReport
+    + exportFileExists(Path) : boolean
+    + exportReport(YearMonth, Path, ReportFormatter, overwrite)
+    + canUndo() : boolean
     + undo() : String
   }
   class ImportSummary <<record>>
 }
-package "importer (P2)" as importer {
+package "importer" as importer #DDF2DD {
   interface BankCsvFormat <<adapter>> {
     + name() : String
+    + header() : List<String>
     + supports(header) : boolean
     + toTransaction(row) : Transaction
   }
@@ -53,26 +65,35 @@ package "importer (P2)" as importer {
   }
   class CsvParser {
     + {static} parseLine(String) : List<String>
+    + {static} formatLine(List<String>) : String
   }
   BankCsvFormat <|.. GenericCsvFormat
   BankCsvFormat <|.. DebitCreditCsvFormat
   CsvImporter o--> "*" BankCsvFormat
   CsvImporter ..> CsvParser
 }
-package "storage (P2)" as storage {
+package "storage" as storage #DDF2DD {
   interface TransactionRepository <<repository>>
   class InMemoryTransactionRepository
   class FileStore {
     + load() : AppData
     + save(AppData)
+    + isDataFile(Path) : boolean
+  }
+  class AppData <<record>>
+  class ReportFile {
+    + {static} write(Path, String, overwrite)
   }
   TransactionRepository <|.. InMemoryTransactionRepository
+  FileStore ..> AppData
 }
-package "report (P3)" as report {
+package "report" as report #DDF2DD {
   class ReportGenerator {
     + generate(YearMonth, txns, budgets) : MonthlyReport
   }
   class MonthlyReport <<record>>
+  class CategoryTotal <<record>>
+  MonthlyReport *--> "*" CategoryTotal
   interface ReportFormatter <<strategy>> {
     + format(MonthlyReport) : String
   }
@@ -81,7 +102,7 @@ package "report (P3)" as report {
   ReportFormatter <|.. TextReportFormatter
   ReportFormatter <|.. CsvReportFormatter
 }
-package "command (P4)" as command {
+package "command" as command #DDF2DD {
   interface UndoableCommand <<command>> {
     + execute()
     + undo()
@@ -89,22 +110,29 @@ package "command (P4)" as command {
   }
   class CommandHistory {
     + push(UndoableCommand)
-    + undo() : String
+    + pop() : Optional<UndoableCommand>
+    + size() : int
   }
-  class TransactionFilter
+  class TransactionFilter {
+    + {static} all() : TransactionFilter
+    + month(YearMonth) : TransactionFilter
+    + category(Category) : TransactionFilter
+    + search(String) : TransactionFilter
+    + matches(Transaction) : boolean
+  }
   CommandHistory o--> "0..50" UndoableCommand
 }
-package "categorisation (P1, done)" as cat #DDF2DD {
+package "categorisation" as cat #DDF2DD {
   class Categoriser
   abstract class CategorisationRule
   class RuleFactory
 }
-package "budget (P1, done)" as bud #DDF2DD {
+package "budget" as bud #DDF2DD {
   class BudgetTracker
   interface BudgetListener
   class PrintingBudgetListener
 }
-package "domain (P1, done)" as dom #DDF2DD {
+package "domain" as dom #DDF2DD {
   class Transaction
   class Money
   class Category
@@ -122,6 +150,11 @@ FinanceService --> Categoriser
 FinanceService --> BudgetTracker
 FinanceService --> ReportGenerator
 FinanceService --> CommandHistory
+FinanceService ..> ReportFile
+FinanceService ..> TransactionFilter
+App ..> Commands
+CliCommand ..> ReportFormatter : export chooses (Strategy)
+FileStore ..> CsvParser
 BudgetTracker o--> BudgetListener
 BudgetListener <|.. PrintingBudgetListener
 Categoriser o--> CategorisationRule

@@ -1,5 +1,5 @@
 # ADR-006: Bank CSV formats as Adapters, chosen by header
-**Status:** Proposed (accepted once the co-deciders approve the handover PR) · **Date:** 2026-11-21 · **Deciders:** P1, P2
+**Status:** Accepted (P2 approved the handover PR #10 on 2026-11-21) · **Date:** 2026-11-21 · **Deciders:** P1, P2
 
 **Context.** Each bank exports a different CSV: column names, date format, one signed amount
 column vs separate debit/credit columns.

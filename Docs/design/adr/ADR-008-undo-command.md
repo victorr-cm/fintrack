@@ -8,6 +8,8 @@ executes it, pushes it onto `CommandHistory` (a stack, max 50), then categorises
 `undo()` pops and reverses. Because transactions are immutable (ADR-010), a command keeps the old
 object and puts it back.
 
+**Update 2026-11-23 (P2, implementation).** As built, `run` saves before it pushes and evaluates, and undoes the command if saving fails (BR-10). `CommandHistory` exposes `push`/`pop`/`size`, and `FinanceService.undo()` does the save-or-revert. Status stays Proposed until P4 confirms.
+
 **Consequences.** + Each operation is a small, testable class. + Undo of an import = remove the
 imported ids. − History is lost on exit (stated in `help`).
 

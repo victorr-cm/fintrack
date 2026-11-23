@@ -4,7 +4,7 @@ title UC-04 / UC-06 Add an expense that crosses a budget threshold (Observer)
 actor User
 participant CommandLoop
 participant FinanceService <<facade>>
-participant "cmd : AddTransactionCommand" as Cmd
+participant "cmd : UndoableCommand" as Cmd
 participant CommandHistory
 participant Categoriser
 participant BudgetTracker <<subject>>
@@ -19,6 +19,12 @@ Categoriser --> FinanceService : t [Groceries]
 create Cmd
 FinanceService -> Cmd : new(repo, t)
 FinanceService -> Cmd : execute()
+FinanceService -> FileStore : save(appData)
+note right of FileStore
+  If saving fails: cmd.undo(), rethrow.
+  Nothing is pushed and no alert is
+  printed (BR-10, decision F1).
+end note
 FinanceService -> CommandHistory : push(cmd)
 FinanceService -> BudgetTracker : evaluate(2026-11, all)
 BudgetTracker -> BudgetTracker : spent(Groceries) = 170.00 of 200.00
@@ -27,7 +33,6 @@ BudgetStatus --> BudgetTracker : WARNING (>= 80%)
 BudgetTracker -> BudgetTracker : previous OK, worse? yes
 BudgetTracker -> L : onBudgetEvent(OK -> WARNING)
 L --> User : [WARNING] Groceries (2026-11): 85% of 200.00 used (30.00 left)
-FinanceService -> FileStore : save(appData)
 FinanceService --> CommandLoop : t
 CommandLoop --> User : "Added 3f2a9c1e 2026-11-20 EXPENSE 45.00 Tesco [Groceries]"
 note over BudgetTracker

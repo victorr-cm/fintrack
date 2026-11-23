@@ -58,9 +58,9 @@ Dependencies point **right/down only**. `domain` depends on nothing. Only `cli` 
 | `domain` | P1 wrote it, P2 owns it from now on | Done, tested |
 | `categorisation` | P1 | Done, tested |
 | `budget` | P1 | Done, tested |
-| `importer`, `storage`, `service`, `cli`, `App` | P2 | To do |
-| `report` (+ export) | P3 | To do |
-| `command` (undo) + search/filter | P4 | To do |
+| `importer`, `storage`, `service`, `cli`, `App` | P2 | Done, tested |
+| `report` (+ export) | P3 (implemented by P2, #6) | Done, tested |
+| `command` (undo) + search/filter | P4 (implemented by P2, #7, #8) | Done, tested |
 
 ## 6. Conventions
 - Java 17, Maven, JUnit 5. No runtime dependencies.
