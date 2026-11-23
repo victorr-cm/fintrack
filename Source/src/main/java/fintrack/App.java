@@ -33,7 +33,7 @@ import java.util.function.Supplier;
 /** Composition root: builds every object once and wires them together (no Singletons, ADR-002). */
 public final class App {
 
-    static final String VERSION = "1.0";
+    static final String VERSION = "1.0.0";
     private static final String DEFAULT_DATA_DIR = "fintrack-data";
 
     /** Starter rules so a first import is already mostly categorised (goal G1). Spec: type, arguments..., category. */
