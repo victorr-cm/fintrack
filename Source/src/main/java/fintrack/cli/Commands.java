@@ -8,6 +8,9 @@ import fintrack.domain.Money;
 import fintrack.domain.Transaction;
 import fintrack.domain.TransactionType;
 import fintrack.importer.RowError;
+import fintrack.report.CsvReportFormatter;
+import fintrack.report.ReportFormatter;
+import fintrack.report.TextReportFormatter;
 import fintrack.service.FinanceService;
 import fintrack.service.ImportSummary;
 
@@ -46,7 +49,8 @@ public final class Commands {
     }
 
     /** @param today the clock, read only here in the cli layer (tests pass a fixed date) */
-    public static Map<String, CliCommand> all(FinanceService service, PrintStream out, Supplier<LocalDate> today) {
+    public static Map<String, CliCommand> all(FinanceService service, PrintStream out, Supplier<LocalDate> today,
+                                              Confirm confirm) {
         Map<String, CliCommand> commands = new LinkedHashMap<>();
         add(commands, "import", "import <file.csv>   e.g. import samples/nov_generic.csv", args -> {
             requireCount(args, 1, commands.get("import"));
@@ -95,10 +99,29 @@ public final class Commands {
                 "budget remove <category>   e.g. budget remove Groceries",
                 "budget list [<yyyy-mm>]   e.g. budget list 2026-11"),
                 args -> budget(service, out, args, YearMonth.from(today.get()), commands.get("budget")));
-        add(commands, "report", "report [<yyyy-mm>]   e.g. report 2026-11",
-                args -> out.println("Not available yet: 'report' arrives with issue #6"));
-        add(commands, "export", "export <yyyy-mm> <file> [text|csv]   e.g. export 2026-11 report.csv csv",
-                args -> out.println("Not available yet: 'export' arrives with issue #6"));
+        add(commands, "report", "report [<yyyy-mm>]   e.g. report 2026-11", args -> {
+            if (args.size() > 1) {
+                throw usageError(commands.get("report"));
+            }
+            YearMonth month = args.isEmpty() ? YearMonth.from(today.get()) : month(args.get(0));
+            out.print(new TextReportFormatter().format(service.report(month)));
+        });
+        add(commands, "export", "export <yyyy-mm> <file> [text|csv]   e.g. export 2026-11 report.csv csv", args -> {
+            if (args.size() < 2 || args.size() > 3) {
+                throw usageError(commands.get("export"));
+            }
+            YearMonth month = month(args.get(0));
+            Path file = Path.of(args.get(1));
+            ReportFormatter formatter = formatter(args.size() == 3 ? args.get(2) : "text");
+            // Validate everything before asking, so the question never swallows the next command
+            boolean overwrite = service.exportFileExists(file);
+            if (overwrite && !confirm.ask("File " + file + " already exists. Overwrite? (y/N) ")) {
+                out.println("Export cancelled: " + file + " was not changed");
+                return;
+            }
+            service.exportReport(month, file, formatter, overwrite);
+            out.println("Report for " + month + " exported to " + file);
+        });
         add(commands, "undo", "undo   e.g. undo",
                 args -> out.println("Not available yet: 'undo' arrives with issue #7"));
         add(commands, "help", "help   e.g. help", args -> printHelp(out, commands));
@@ -318,6 +341,15 @@ public final class Commands {
             case "income" -> TransactionType.INCOME;
             case "expense" -> TransactionType.EXPENSE;
             default -> throw new IllegalArgumentException("Type must be income or expense: " + text);
+        };
+    }
+
+    /** Strategy choice for export (decision: text is the default). */
+    private static ReportFormatter formatter(String name) {
+        return switch (name.toLowerCase(Locale.ROOT)) {
+            case "text" -> new TextReportFormatter();
+            case "csv" -> new CsvReportFormatter();
+            default -> throw new IllegalArgumentException("Format must be text or csv: " + name);
         };
     }
 

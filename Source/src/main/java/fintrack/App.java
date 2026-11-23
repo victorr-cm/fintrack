@@ -6,6 +6,7 @@ import fintrack.categorisation.Categoriser;
 import fintrack.categorisation.RuleFactory;
 import fintrack.cli.CommandLoop;
 import fintrack.cli.Commands;
+import fintrack.cli.Confirm;
 import fintrack.command.CommandHistory;
 import fintrack.importer.CsvImporter;
 import fintrack.importer.DebitCreditCsvFormat;
@@ -25,6 +26,7 @@ import java.nio.charset.Charset;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -100,7 +102,13 @@ public final class App {
         FinanceService service = new FinanceService(repo, categoriser, budgets, importer, store, new CommandHistory());
 
         BufferedReader reader = new BufferedReader(new InputStreamReader(in, inputCharset));
-        new CommandLoop(reader, out, Commands.all(service, out, today)).run();
+        Confirm confirm = question -> {
+            out.print(question);
+            out.flush();
+            String answer = reader.readLine(); // the same reader as the loop, so scripted input works too
+            return answer != null && List.of("y", "yes").contains(answer.trim().toLowerCase(Locale.ROOT));
+        };
+        new CommandLoop(reader, out, Commands.all(service, out, today, confirm)).run();
         return 0;
     }
 

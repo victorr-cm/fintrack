@@ -203,7 +203,7 @@ class AppTest {
         FinanceService service = new FinanceService(new InMemoryTransactionRepository(), new Categoriser(),
                 new BudgetTracker(), new CsvImporter(List.of(new GenericCsvFormat())), new FileStore(dir),
                 new CommandHistory());
-        Map<String, CliCommand> commands = Commands.all(service, System.out, () -> TODAY);
+        Map<String, CliCommand> commands = Commands.all(service, System.out, () -> TODAY, question -> false);
         String help = session("help");
 
         assertEquals(List.of("import", "add", "edit", "delete", "categorise", "list", "rule", "recategorise",
@@ -284,10 +284,40 @@ class AppTest {
         assertTrue(later.contains("Deleted " + id), later);
     }
 
+    @Test
+    @DisplayName("TC-CLI-13 report shows the month (today's by default) and export asks before overwriting (UC-05, UC-07)")
+    void reportAndExport() throws IOException {
+        Path csv = dir.resolve("nov.csv");
+        String declined = session(
+                "budget set Groceries 180",
+                "import samples/nov_generic.csv",
+                "export 2026-11 " + csv + " csv",
+                "export 2026-11 " + csv + " text",
+                "n");
+        assertTrue(declined.contains("Export cancelled: " + csv + " was not changed"), declined);
+        assertTrue(Files.readString(csv).contains("month,section,item"), "still the CSV after answering n");
+
+        String output = session(
+                "report",
+                "export 2026-11 " + csv + " text",
+                "n",
+                "export 2026-11 " + csv + " text",
+                "y",
+                "export 2026-11 " + csv + " pdf",
+                "report 2026-13");
+
+        assertTrue(output.contains("Report 2026-11\n"), output);
+        assertTrue(output.matches("(?s).*\nNet +925\\.48\n.*"), output);
+        assertTrue(declined.contains("Report for 2026-11 exported to " + csv), declined);
+        assertTrue(output.contains("File " + csv + " already exists. Overwrite? (y/N) "), output);
+        assertTrue(output.contains("Export cancelled: " + csv + " was not changed"), output);
+        assertTrue(output.contains("Error: Format must be text or csv: pdf"), output);
+        assertTrue(output.contains("Error: bad month '2026-13' (use yyyy-mm)"), output);
+        assertTrue(Files.readString(csv).startsWith("Report 2026-11"), "overwritten with the text format after 'y'");
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
-            "report 2026-11            | Not available yet: 'report' arrives with issue #6",
-            "export 2026-11 r.csv csv  | Not available yet: 'export' arrives with issue #6",
             "undo                      | Not available yet: 'undo' arrives with issue #7",
             "list month 2026-11        | Not available yet: list filters arrive with issue #8"})
     @DisplayName("TC-CLI-10 commands owned by other issues answer clearly instead of failing (decision C2)")
