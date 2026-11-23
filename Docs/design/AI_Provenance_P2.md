@@ -360,3 +360,15 @@ logged with the course Bug report template (#19-#23).
   the bug required. Narrowed to the three data files only (W07: smallest fix), via `FileStore.isDataFile`.
 - The check runs before the overwrite question, so the user is never asked to confirm something that will be refused.
 - Result: `mvn test` → 286 tests, 0 failures; steps from the bug report replayed on the jar: refused, data intact.
+
+### #20 Very large amounts overflowed (normal)
+
+- **Root cause:** no upper limit on amounts, so sums (`plus`) and percentages (`multiplyExact`) could overflow a long;
+  the error appeared after the save, so the user was told a saved change had failed (BR-10) and `report` stayed broken.
+- **Fix at the single entry point:** `Money.parse` (P1's class) rejects amounts above 1,000,000,000.00 in either sign,
+  with "Amount is too large: … (maximum 1000000000.00)". Every user and file amount goes through it.
+- **Regression tests first:** TC-BUG-20 in `MoneyTest` (boundary: exactly the maximum accepted, one cent more
+  rejected, both signs) and `AppTest` (the bug's steps); they failed before the fix.
+- **Human-caught weak test:** the AI's first version of the "accepted" branch only checked "not null" and could not
+  fail; tightened to the exact cents of the maximum.
+- Result: `mvn test` → 292 tests, 0 failures; bug steps replayed on the jar: rejected, report works.
