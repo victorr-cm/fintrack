@@ -40,6 +40,19 @@ class MoneyTest {
         assertTrue(e.getMessage().contains("too large"), e.getMessage());
     }
 
+    @ParameterizedTest(name = "\"{0}\" accepted={1}")
+    @CsvSource({"1000000000.00, true", "1000000000.01, false", "-1000000000.00, true", "-1000000000.01, false",
+            "92233720368547758.07, false"})
+    @DisplayName("TC-BUG-20 regression: amounts above 1,000,000,000.00 are rejected, so totals cannot overflow")
+    void maximumAmount(String text, boolean accepted) {
+        if (accepted) {
+            assertEquals(100_000_000_000L, Math.abs(Money.parse(text).cents())); // exactly the maximum
+        } else {
+            IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> Money.parse(text));
+            assertTrue(e.getMessage().contains("too large"), e.getMessage());
+        }
+    }
+
     @Test
     @DisplayName("TC-MON-10 parse accepts an explicit plus sign (bank credits)")
     void parseAcceptsPlusSign() {

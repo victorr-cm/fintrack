@@ -15,6 +15,9 @@ public final class Money implements Comparable<Money> {
 
     public static final Money ZERO = new Money(0);
 
+    /** Largest amount {@link #parse} accepts, either sign. Totals of up to ~900,000 such amounts still fit a long. */
+    private static final BigDecimal MAX_ABS = new BigDecimal("1000000000.00");
+
     /** Optional sign, digits, optional decimal part. Scale is checked separately (BR-2). */
     private static final Pattern PLAIN_DECIMAL = Pattern.compile("[+-]?\\d+(\\.\\d+)?");
 
@@ -48,11 +51,11 @@ public final class Money implements Comparable<Money> {
         } catch (ArithmeticException e) {
             throw new IllegalArgumentException("Amount has more than 2 decimal places: " + text, e);
         }
-        try {
-            return new Money(value.movePointRight(2).longValueExact());
-        } catch (ArithmeticException e) {
-            throw new IllegalArgumentException("Amount is too large: " + text, e);
+        // Bug #20: without a cap, sums and percentages of stored amounts could overflow a long
+        if (value.abs().compareTo(MAX_ABS) > 0) {
+            throw new IllegalArgumentException("Amount is too large: " + text.trim() + " (maximum " + MAX_ABS + ")");
         }
+        return new Money(value.movePointRight(2).longValueExact());
     }
 
     public long cents() {

@@ -338,6 +338,20 @@ class AppTest {
     }
 
     @Test
+    @DisplayName("TC-BUG-20 regression: a huge amount is rejected, so later changes and the report keep working")
+    void hugeAmountRejected() {
+        String output = session(
+                "add 2026-11-01 expense 92233720368547758.07 Big",
+                "add 2026-11-02 expense 1.00 Small",
+                "report 2026-11");
+
+        assertTrue(output.contains("Error: Amount is too large: 92233720368547758.07 (maximum 1000000000.00)"), output);
+        assertTrue(output.contains("Added "), output);
+        assertTrue(output.matches("(?s).*\nExpenses +1\\.00\n.*"), output);
+        assertFalse(output.contains("unexpected problem"), output);
+    }
+
+    @Test
     @DisplayName("TC-BUG-19 regression: exporting over a data file is refused before asking, and the app still starts")
     void exportOverDataFileIsRefused() {
         String output = session(
