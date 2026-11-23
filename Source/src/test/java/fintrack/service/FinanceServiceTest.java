@@ -456,6 +456,23 @@ class FinanceServiceTest {
     }
 
     @Test
+    @DisplayName("TC-BUG-19 regression: export refuses the data files, so a report can never replace the user's data")
+    void exportRefusesDataFolder() throws IOException {
+        add("2026-11-01", "5.00", "Shop");
+        Path dataFile = dir.resolve("transactions.csv");
+
+        IllegalArgumentException checked = assertThrows(IllegalArgumentException.class,
+                () -> service.exportFileExists(dataFile));
+        IllegalArgumentException written = assertThrows(IllegalArgumentException.class,
+                () -> service.exportReport(NOV, dataFile, new CsvReportFormatter(), true));
+
+        assertTrue(checked.getMessage().startsWith("Cannot export over FinTrack's data file transactions.csv"), checked.getMessage());
+        assertEquals(checked.getMessage(), written.getMessage());
+        assertEquals(1, reopen().transactions().size(), "the data file is intact");
+        assertFalse(service.exportFileExists(dir.resolve("..").resolve("outside.csv")));
+    }
+
+    @Test
     @DisplayName("TC-UND-03 undo of an add removes it, saves, and returns what was undone (UC-08)")
     void undoAdd() throws IOException {
         add("2026-11-21", "45.00", "Gift for Sam");

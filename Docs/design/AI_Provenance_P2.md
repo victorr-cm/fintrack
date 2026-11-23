@@ -346,3 +346,17 @@ single filters are covered at service level).
 | Reviewed against 3 points: the AND of the three conditions in `TransactionFilter.matches`, the keyword parsing and its errors in `Commands.filter`, the MC/DC test set TC-FLT-05; and tried the filters in the real application. No changes needed | Human check before merging, since the PR is self-merged |
 
 **Result observed:** `mvn test` → 284 tests, 0 failures; `TransactionFilter` 100% line.
+
+## Bug fixes (W07 flow: Issue → `fix/` branch → failing regression test → fix → PR)
+
+The bugs were found by an exploratory session on the packaged jar (AI-driven scripts, results checked by Victor) and
+logged with the course Bug report template (#19-#23).
+
+### #19 Export could overwrite the app's own data file (major)
+
+- **Regression tests first:** TC-BUG-19 in `FinanceServiceTest` and `AppTest`; both failed before the fix.
+- **"AI said X, we changed it to Y because Z":** the AI's first fix refused *any* file inside the data folder. That
+  broke an existing, correct test (TC-CLI-13 exports `nov.csv` next to the data), so it changed more behaviour than
+  the bug required. Narrowed to the three data files only (W07: smallest fix), via `FileStore.isDataFile`.
+- The check runs before the overwrite question, so the user is never asked to confirm something that will be refused.
+- Result: `mvn test` → 286 tests, 0 failures; steps from the bug report replayed on the jar: refused, data intact.
