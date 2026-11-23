@@ -310,3 +310,39 @@ changes the display order (budgets / same-date transactions); values are restore
 | Reviewed against 4 points: the `undo()` flow (pop, undo, save, redo on a failed save, then evaluate), `Recorded` keeping the months of each change, the 50 limit in `CommandHistory`, and tried undo in the real application. Reversed decision U2 after the review showed it broke BR-6 | Human check before merging, since the PR is self-merged |
 
 **Result observed:** `mvn test` → 254 tests, 0 failures; `fintrack.command` 100% line; `fintrack.service` 96.4% line / 93.2% branch.
+
+## #8 List filters (`command.TransactionFilter`, `FinanceService.find`, branch `feat/8-filter`)
+
+Issue #8 was assigned to P4; Victor (P2) implemented it because no work had started by the feature freeze.
+
+### What the AI generated
+
+| File | AI-generated? | Human role |
+|---|---|---|
+| `command/TransactionFilter`, `FinanceService.find`, `list` filter parsing | yes | Decided L1-L2 below; approved the test list |
+| Tests TC-FLT-01..07 (TC-FLT-05 is an MC/DC set for the three-condition AND) | yes | Approved before the build |
+
+### Human decisions
+
+- **L1** filter keywords in any order, each at most once; unknown or repeated keyword → one clear error.
+- **L2** `search` matches text inside the description only, ignoring case.
+
+### "AI said X, we changed it to Y because Z"
+
+1. **A keyword taken as a value.** The first parser read the arguments strictly in pairs, so `list search month 2026-11`
+   took `month` as the search text and then failed on `2026-11` with a misleading message. A keyword in a value
+   position now gives "search needs a value".
+
+### Fresh-context AI review
+
+6 findings, 0 blockers. Accepted 4 (keyword as a value, tests for filtering with no data, upper-case keywords and a
+padded search text). Rejected 2: perfect case folding for `ß`/`İ` (acceptable), a brittle-looking CLI test (works;
+single filters are covered at service level).
+
+### Human review (Victor)
+
+| What I checked or changed | Why |
+|---|---|
+| Reviewed against 3 points: the AND of the three conditions in `TransactionFilter.matches`, the keyword parsing and its errors in `Commands.filter`, the MC/DC test set TC-FLT-05; and tried the filters in the real application. No changes needed | Human check before merging, since the PR is self-merged |
+
+**Result observed:** `mvn test` → 284 tests, 0 failures; `TransactionFilter` 100% line.
