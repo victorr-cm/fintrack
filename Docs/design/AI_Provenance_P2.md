@@ -228,3 +228,44 @@ non-breaking spaces (out of scope); duplicate TC ids in display names (intention
 
 **Result observed:** `mvn clean verify` → 230 tests, 0 failures; `fintrack.cli` 93.4% line / 85.7% branch;
 `fintrack` (App) 91.1% line; whole project 96.3% line / 90.4% branch.
+
+## #6 Report + export (`fintrack.report`, `storage.ReportFile`, branch `feat/6-report`)
+
+Issue #6 was assigned to P3; Victor (P2) implemented it because no work had started by the feature freeze.
+
+### What the AI generated
+
+| File | AI-generated? | Human role |
+|---|---|---|
+| `report/ReportGenerator`, `MonthlyReport`, `CategoryTotal`, `ReportFormatter`, `TextReportFormatter`, `CsvReportFormatter`; `storage/ReportFile`; `cli/Confirm`; `report`/`export` commands | yes | Decided R1-R3 below; approved the report layout and the hand-computed sample totals before the build |
+| Tests TC-REP-01..07, TC-SVC-13, TC-CLI-13 | yes | Checked 1820.00 / 894.52 / 925.48 against the sample file before the build |
+
+### Human decisions
+
+- **R1** FR-10 "overwrites only after the user confirms" → an interactive `Overwrite? (y/N)` question (default no).
+- **R2** writing the export file goes in `storage.ReportFile` (only importer/storage touch files).
+- **R3** category totals sorted largest first, ties by name.
+
+### "AI said X, we changed it to Y because Z"
+
+1. **CSV injection.** The first CSV formatter wrote category names as they are. Names come from imported bank
+   files, and Excel runs a cell starting with `=`, `+`, `-` or `@` as a formula. Names are now prefixed with `'`;
+   numbers are untouched (TC-REP-06).
+2. **Excel and UTF-8.** Without a byte-order mark Excel misreads accented names; the CSV now starts with one.
+3. **Overwrite race.** The first version checked "exists" and then moved with `REPLACE_EXISTING`, so a file created
+   in between would be replaced without confirmation. Without permission to overwrite, the move now fails instead.
+4. **Temp file collision.** `report.csv.tmp` could be a real user file; a unique temp name is used now (TC-REP-07).
+
+### Fresh-context AI review
+
+7 findings, 0 blockers. Accepted 6 (the four above, exporting to a folder, a direct test of answering "n").
+Rejected 1 with reason: tie-break and BR-8 merging are already covered by TC-REP-02. Also rejected the "month cell
+shown as a date in Excel" part of finding 2 (cosmetic; the value is correct).
+
+### Human review (Victor)
+
+| What I checked or changed | Why |
+|---|---|
+| Reviewed against 4 points: month filtering and income/expense separation in `ReportGenerator`, the CSV injection guard (names only, never numbers), overwrite only after a 'y' in `ReportFile` and the `export` command, and ran `report`/`export` in the real application. No changes needed | Human check before merging, since the PR is self-merged |
+
+**Result observed:** `mvn test` → 243 tests, 0 failures; `fintrack.report` + `ReportFile` 98.8% line / 94.4% branch.
