@@ -1,0 +1,3 @@
+# Launchers must keep their native line endings even when the repo is checked out on another OS
+*.sh  text eol=lf
+*.bat text eol=crlf
