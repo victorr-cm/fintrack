@@ -158,7 +158,7 @@ class AppTest {
         assertTrue(output.contains("Rule 7 added: amount EXPENSE 500.00..2000.00 -> Rent"), output);
         assertTrue(output.contains("7. amount EXPENSE 500.00..2000.00 -> Rent"), output);
         assertTrue(output.contains("Budgets for 2026-10:\nGroceries      limit 100.00  spent 0.00  left 100.00  0%  OK"), output);
-        assertTrue(output.contains("Budget for groceries removed"), output);
+        assertTrue(output.contains("Budget for Groceries removed"), output); // BR-8: first spelling (bug #21)
         assertTrue(output.contains("No budget for Groceries"), output);
         assertTrue(output.contains("A very long description t...  Uncategorised"), output);
     }
@@ -250,7 +250,8 @@ class AppTest {
         assertTrue(Files.exists(dir.resolve("rules.csv")));
         assertFalse(second.contains("First run"), second);
         assertTrue(second.contains("6. amount INCOME 1000.00..5000.00 -> Salary"), second);
-        assertFalse(second.contains("7. "), "starter rules added twice:\n" + second);
+        // only at the start of a line: the random temp folder name can contain "7. " (this was flaky)
+        assertFalse(second.contains("\n7. ") || second.contains("> 7. "), "starter rules added twice:\n" + second);
     }
 
     @Test
@@ -335,6 +336,25 @@ class AppTest {
         assertTrue(output.contains("  undo   e.g. undo   (history is lost on exit)"), output);
         assertTrue(restarted.contains("Budget for Groceries set to 100.00 per month"), restarted);
         assertTrue(after.contains("Nothing to undo"), "history is not kept across sessions:\n" + after);
+    }
+
+    @Test
+    @DisplayName("TC-BUG-21 regression: the steps from issue #21 show only the first spelling 'Food' (BR-8)")
+    void firstSpellingInTheCli() {
+        String output = session(
+                "rule add keyword aaa Food",
+                "rule add keyword bbb food",
+                "add 2026-11-01 expense 5 aaa shop",
+                "add 2026-11-02 expense 6 bbb shop",
+                "list",
+                "budget set FOOD 100",
+                "budget list");
+
+        assertTrue(output.contains("Rule 8 added: keyword \"bbb\" -> Food"), output);
+        assertTrue(output.contains("Added "), output);
+        assertFalse(output.contains("[food]") || output.contains(" food\n") || output.contains("FOOD "), output);
+        assertTrue(output.contains("Budget for Food set to 100.00 per month"), output);
+        assertTrue(output.contains("\nFood           limit 100.00  spent 11.00"), output);
     }
 
     @Test

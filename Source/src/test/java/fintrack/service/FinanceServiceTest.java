@@ -473,6 +473,25 @@ class FinanceServiceTest {
     }
 
     @Test
+    @DisplayName("TC-BUG-21 regression: rules, manual categories and budgets reuse the first spelling (BR-8)")
+    void firstSpellingIsKept() throws IOException {
+        service.addRule(keyword("aaa", "Food"), null);
+        service.addRule(keyword("bbb", "food"), null);
+        Transaction b = add("2026-11-02", "6.00", "bbb shop");
+        Transaction c = add("2026-11-03", "7.00", "ccc shop");
+
+        Transaction manual = service.setCategory(c.id(), Category.of("FOOD"));
+        service.setBudget(Category.of("fOoD"), Money.parse("100"), NOV);
+
+        assertEquals("Food", service.rules().get(1).category().name());
+        assertEquals("Food", repo.findById(b.id()).orElseThrow().category().name());
+        assertEquals("Food", manual.category().name());
+        assertEquals("Food", service.budgetStatus(NOV).get(0).category().name());
+        assertEquals("Food", service.knownSpelling(Category.of("FOOD")).name());
+        assertEquals("Travel", service.knownSpelling(Category.of("Travel")).name(), "new names keep their spelling");
+    }
+
+    @Test
     @DisplayName("TC-UND-03 undo of an add removes it, saves, and returns what was undone (UC-08)")
     void undoAdd() throws IOException {
         add("2026-11-21", "45.00", "Gift for Sam");

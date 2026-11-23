@@ -372,3 +372,21 @@ logged with the course Bug report template (#19-#23).
 - **Weak test caught by the AI itself (not by a human):** its first version of the "accepted" branch only checked
   "not null" and could not fail; it noticed this after the red run and tightened it to the exact cents of the maximum.
 - Result: `mvn test` → 292 tests, 0 failures; bug steps replayed on the jar: rejected, report works.
+- Human review: Victor was asked to check the 1,000,000,000.00 cap and merged the PR (accepting it).
+
+### #21 BR-8: other spellings displayed instead of the first one (minor) and #27 flaky test (minor)
+
+- **Fix:** `FinanceService.knownSpelling` returns the spelling already in use (budgets, then rules, then
+  transactions). It is applied to manual categories, new rules (rebuilt through `RuleFactory` with the known
+  spelling) and budgets; the CLI prints the known spelling. Known limitation: data saved before this fix keeps
+  its mixed spellings.
+- **Regression tests first:** TC-BUG-21 in `FinanceServiceTest` and `AppTest` (the steps of the issue); both failed
+  before the fix.
+- **An old test encoded the bug.** `otherCommands` expected "Budget for groceries removed" (the typed spelling). Under
+  BR-8 the expectation was wrong, not the code (W04: decide which is wrong against the requirement); updated to
+  "Groceries".
+- **Flaky test found while running the suite (#27):** TC-CLI-08 asserted the output does not contain "7. ", which
+  the random temp folder name can contain. Now it checks only at the start of a line.
+- **AI mistake caught by the AI itself:** in the #27 issue text it first wrote a commit id it had not checked; it
+  verified with `git rev-parse` and corrected it.
+- Result: `mvn test` → 294 tests, 0 failures; issue steps replayed on the jar: only "Food" is shown.
