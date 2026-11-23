@@ -231,14 +231,28 @@ public final class FinanceService {
         return reports.generate(month, all, budgets.snapshot(month, all));
     }
 
-    public boolean exportFileExists(Path file) {
+    /**
+     * Called by the CLI before asking to overwrite, so a refused target is reported without a question.
+     *
+     * @throws IllegalArgumentException if the file is one of the data files (bug #19)
+     */
+    public boolean exportFileExists(Path file) throws IOException {
+        requireExportTarget(file);
         return ReportFile.exists(file);
     }
 
     /** FR-10 / UC-07. Not a data change, so it is not undoable and saves nothing. */
     public void exportReport(YearMonth month, Path file, ReportFormatter formatter, boolean overwrite)
             throws IOException {
+        requireExportTarget(file);
         ReportFile.write(file, formatter.format(report(month)), overwrite);
+    }
+
+    private void requireExportTarget(Path file) throws IOException {
+        if (store.isDataFile(file)) {
+            throw new IllegalArgumentException("Cannot export over FinTrack's data file " + file.getFileName()
+                    + "; choose another file, e.g. report.csv");
+        }
     }
 
     public boolean canUndo() {

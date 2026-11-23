@@ -52,6 +52,21 @@ public final class FileStore {
         this.directory = directory;
     }
 
+    /**
+     * True if {@code file} is one of the three data files (bug #19: an export over it replaced the user's data).
+     * Compares real folders when both exist, so ".." and letter case on Windows do not matter.
+     */
+    public boolean isDataFile(Path file) throws IOException {
+        Path name = file.getFileName();
+        Path folder = file.toAbsolutePath().normalize().getParent();
+        Path data = directory.toAbsolutePath().normalize();
+        if (name == null || folder == null
+                || List.of(TRANSACTIONS, RULES, BUDGETS).stream().noneMatch(n -> n.equalsIgnoreCase(name.toString()))) {
+            return false;
+        }
+        return Files.exists(folder) && Files.exists(data) ? Files.isSameFile(folder, data) : folder.equals(data);
+    }
+
     /** Missing directory or files mean a first run and load as empty data. */
     public AppData load() throws IOException {
         Set<String> ids = new HashSet<>();

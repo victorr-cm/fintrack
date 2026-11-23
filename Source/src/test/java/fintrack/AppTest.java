@@ -338,6 +338,21 @@ class AppTest {
     }
 
     @Test
+    @DisplayName("TC-BUG-19 regression: exporting over a data file is refused before asking, and the app still starts")
+    void exportOverDataFileIsRefused() {
+        String output = session(
+                "add 2026-11-01 expense 5 Shop",
+                "export 2026-11 " + dir.resolve("transactions.csv") + " csv",
+                "y");
+        String restarted = session("list");
+
+        assertTrue(output.contains("Error: Cannot export over FinTrack's data file transactions.csv"), output);
+        assertFalse(output.contains("Overwrite?"), "no question is asked for a refused target:\n" + output);
+        assertTrue(restarted.contains("Shop"), restarted);
+        assertFalse(restarted.contains("Corrupt data"), restarted);
+    }
+
+    @Test
     @DisplayName("TC-FLT-07 list with filters in any order, newest first; no match says so (UC-09, FR-12)")
     void listWithFilters() {
         String output = session(
