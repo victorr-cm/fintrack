@@ -440,6 +440,122 @@ class FinanceServiceTest {
     }
 
     @Test
+    @DisplayName("TC-UND-03 undo of an add removes it, saves, and returns what was undone (UC-08)")
+    void undoAdd() throws IOException {
+        add("2026-11-21", "45.00", "Gift for Sam");
+
+        String undone = service.undo();
+
+        assertTrue(undone.startsWith("add 2026-11-21 EXPENSE 45.00 Gift for Sam"), undone);
+        assertTrue(service.transactions().isEmpty());
+        assertTrue(reopen().transactions().isEmpty(), "the undo was saved");
+    }
+
+    @Test
+    @DisplayName("TC-UND-04 repeated undo walks back through every kind of change to the exact earlier state (FR-13)")
+    void repeatedUndoWalksBack() throws IOException {
+        List<String> states = new ArrayList<>();
+        states.add(state());
+        Transaction tesco = add("2026-11-02", "70.00", "TESCO STORES");
+        states.add(state());
+        Transaction netflix = add("2026-11-03", "10.99", "NETFLIX.COM");
+        states.add(state());
+        service.addRule(keyword("tesco", "Groceries"), null);
+        states.add(state());
+        service.recategoriseAll();
+        states.add(state());
+        service.setBudget(GROCERIES, Money.parse("100"), NOV);
+        states.add(state());
+        service.editTransaction(tesco.id(), "amount", "95.00");
+        states.add(state());
+        service.setCategory(netflix.id(), Category.of("Subscriptions"));
+        states.add(state());
+        service.removeRule(0);
+        states.add(state());
+        service.removeBudget(GROCERIES);
+        states.add(state());
+        service.deleteTransaction(netflix.id());
+
+        for (int i = states.size() - 1; i >= 0; i--) {
+            service.undo();
+            assertEquals(states.get(i), state(), "after undoing back to step " + i);
+        }
+        assertFalse(service.canUndo());
+    }
+
+    @Test
+    @DisplayName("TC-UND-05 undo of an import removes all imported rows, so the file can be imported again")
+    void undoImport() throws IOException {
+        service.importStatement(GENERIC_SAMPLE);
+
+        service.undo();
+
+        assertTrue(service.transactions().isEmpty());
+        assertEquals(15, service.importStatement(GENERIC_SAMPLE).imported());
+    }
+
+    @Test
+    @DisplayName("TC-UND-06 with nothing to undo, canUndo is false and undo explains why")
+    void nothingToUndo() {
+        assertFalse(service.canUndo());
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> service.undo());
+
+        assertEquals("Nothing to undo", e.getMessage());
+    }
+
+    @Test
+    @DisplayName("TC-UND-07 if saving fails during undo, the change is kept and can still be undone (BR-10)")
+    void failedSaveDuringUndoKeepsChange() throws IOException {
+        Path data = dir.resolve("data");
+        service = newService(new InMemoryTransactionRepository(), new FileStore(data));
+        add("2026-11-21", "45.00", "Gift for Sam");
+        String before = state();
+        blockSaving(data);
+
+        assertThrows(IOException.class, () -> service.undo());
+
+        assertEquals(before, state());
+        assertTrue(service.canUndo());
+
+        Files.delete(data);              // saving works again
+        Files.createDirectory(data);
+        service.undo();
+        assertTrue(service.transactions().isEmpty(), "the retried undo succeeds");
+    }
+
+    @Test
+    @DisplayName("TC-UND-08 undo re-evaluates budgets like any change, so add-undo-add alerts again (BR-6)")
+    void undoReevaluatesBudgets() throws IOException {
+        service.addRule(keyword("tesco", "Groceries"), null);
+        service.setBudget(GROCERIES, Money.parse("100"), NOV);
+
+        add("2026-11-02", "120.00", "TESCO STORES");
+        assertEquals(1, events.size());                 // OK -> EXCEEDED
+        service.undo();
+        assertEquals(1, events.size());                 // back to OK: better, so no alert
+        add("2026-11-02", "120.00", "TESCO STORES");
+        assertEquals(2, events.size(), "a real OK -> EXCEEDED escalation must alert again");
+        assertEquals(BudgetStatus.EXCEEDED, events.get(1).current());
+    }
+
+    @Test
+    @DisplayName("TC-UND-08 undoing a delete that brings spending back over 80% alerts")
+    void undoOfDeleteCanAlert() throws IOException {
+        service.addRule(keyword("tesco", "Groceries"), null);
+        service.setBudget(GROCERIES, Money.parse("100"), NOV);
+        Transaction t = add("2026-11-02", "90.00", "TESCO STORES");
+        service.deleteTransaction(t.id());
+        events.clear();
+
+        service.undo();
+
+        assertEquals(1, events.size());
+        assertEquals(BudgetStatus.WARNING, events.get(0).current());
+        assertFalse(reopen().canUndo(), "the history is not saved across restarts (ADR-008)");
+    }
+
+    @Test
     @DisplayName("TC-SVC-12 delete and setCategory are saved, and every change is pushed to the history")
     void deleteAndSetCategory() throws IOException {
         Transaction a = add("2026-11-01", "5.00", "Shop A");

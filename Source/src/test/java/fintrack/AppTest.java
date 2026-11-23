@@ -122,6 +122,7 @@ class AppTest {
             "categorise zzzz \"\"                          ; Error: Category name is empty",
             "rule remove 99                               ; Error: No rule at priority 99 (rules are 0..6)",
             "rule remove x                                ; Error: not a number: x",
+            "undo extra                                   ; Error: Usage: undo",
             "rule add regex x Y                           ; Error: Unknown rule type: regex",
             "rule add keyword a b --priority 1 --priority 2 ; Error: --priority given twice",
             "rule frobnicate                              ; Error: Usage: rule add keyword <text> <category> [--priority <n>]",
@@ -316,10 +317,29 @@ class AppTest {
         assertTrue(Files.readString(csv).startsWith("Report 2026-11"), "overwritten with the text format after 'y'");
     }
 
+    @Test
+    @DisplayName("TC-CLI-14 undo reverses the last change; nothing left gives a message; a new session starts empty")
+    void undoInTheCli() {
+        String output = session(
+                "undo",
+                "add 2026-11-21 expense 45.00 Gift for Sam",
+                "undo",
+                "list",
+                "help");
+        String restarted = session("budget set Groceries 100", "exit");
+        String after = session("undo");
+
+        assertTrue(output.contains("Nothing to undo"), output);
+        assertTrue(output.contains("Undone: add 2026-11-21 EXPENSE 45.00 Gift for Sam [Uncategorised]"), output);
+        assertTrue(output.contains("No transactions yet"), output);
+        assertTrue(output.contains("  undo   e.g. undo   (history is lost on exit)"), output);
+        assertTrue(restarted.contains("Budget for Groceries set to 100.00 per month"), restarted);
+        assertTrue(after.contains("Nothing to undo"), "history is not kept across sessions:\n" + after);
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
-            "undo                      | Not available yet: 'undo' arrives with issue #7",
-            "list month 2026-11        | Not available yet: list filters arrive with issue #8"})
+            "list month 2026-11       | Not available yet: list filters arrive with issue #8"})
     @DisplayName("TC-CLI-10 commands owned by other issues answer clearly instead of failing (decision C2)")
     void commandsFromOtherIssues(String input, String expected) {
         assertTrue(session(input).contains(expected));

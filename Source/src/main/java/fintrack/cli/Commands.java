@@ -122,8 +122,12 @@ public final class Commands {
             service.exportReport(month, file, formatter, overwrite);
             out.println("Report for " + month + " exported to " + file);
         });
-        add(commands, "undo", "undo   e.g. undo",
-                args -> out.println("Not available yet: 'undo' arrives with issue #7"));
+        add(commands, "undo", "undo   e.g. undo   (history is lost on exit)", args -> {
+            if (!args.isEmpty()) {
+                throw usageError(commands.get("undo"));
+            }
+            out.println(service.canUndo() ? "Undone: " + service.undo() : "Nothing to undo");
+        });
         add(commands, "help", "help   e.g. help", args -> printHelp(out, commands));
         add(commands, "exit", "exit   e.g. exit", args -> out.println("Bye."));
         return commands;
