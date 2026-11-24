@@ -122,6 +122,10 @@ public final class FinanceService {
 
     /** FR-06: the category is locked against later rules (BR-4). */
     public Transaction setCategory(String idPrefix, Category category) throws IOException {
+        if (Category.UNCATEGORISED.equals(Objects.requireNonNull(category, "category"))) {
+            throw new IllegalArgumentException(
+                    "Uncategorised is reserved; choose a real category, e.g. categorise <id> Groceries");
+        }
         Transaction old = repo.findByIdPrefix(idPrefix);
         Transaction updated = old.withManualCategory(knownSpelling(category));
         run(command("categorise " + old.id() + " " + category, () -> repo.replace(updated), () -> repo.replace(old)),
