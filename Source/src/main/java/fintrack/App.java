@@ -95,6 +95,9 @@ public final class App {
         }
         BudgetTracker budgets = new BudgetTracker();
         data.budgets().forEach(budgets::setBudget);
+        // Restore BR-6's last-known status silently before the console listener is attached.
+        data.transactions().stream().map(t -> t.month()).distinct()
+                .forEach(month -> budgets.evaluate(month, data.transactions()));
         budgets.addListener(new PrintingBudgetListener(out));
         TransactionRepository repo = new InMemoryTransactionRepository();
         data.transactions().forEach(repo::add);
