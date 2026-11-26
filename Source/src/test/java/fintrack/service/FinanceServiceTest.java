@@ -473,6 +473,22 @@ class FinanceServiceTest {
     }
 
     @Test
+    @DisplayName("TC-BUG-24 regression: 'Uncategorised' is reserved, so categorise cannot lock it as manual")
+    void uncategorisedIsReserved() throws IOException {
+        service.addRule(keyword("tesco", "Groceries"), null);
+        Transaction tesco = add("2026-11-01", "3.00", "tesco run");
+        assertEquals(GROCERIES, tesco.category());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.setCategory(tesco.id(), Category.of("Uncategorised")));
+
+        Transaction after = repo.findById(tesco.id()).orElseThrow();
+        assertFalse(after.isManuallyCategorised(), "a reserved category must not lock the transaction");
+        assertEquals(GROCERIES, after.category(), "the automatic category is kept");
+        assertEquals(0, service.recategoriseAll(), "the rule can still apply: nothing to change");
+    }
+
+    @Test
     @DisplayName("TC-BUG-21 regression: rules, manual categories and budgets reuse the first spelling (BR-8)")
     void firstSpellingIsKept() throws IOException {
         service.addRule(keyword("aaa", "Food"), null);
