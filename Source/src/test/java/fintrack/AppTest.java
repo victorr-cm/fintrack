@@ -256,6 +256,19 @@ class AppTest {
     }
 
     @Test
+    @DisplayName("TC-BUG-26 deleting every rule stays empty after restart")
+    void emptyRulesStayEmptyAfterRestart() {
+        String removed = session(
+                "rule remove 0", "rule remove 0", "rule remove 0", "rule remove 0",
+                "rule remove 0", "rule remove 0", "rule remove 0", "rule list");
+        String restarted = session("rule list");
+
+        assertTrue(removed.contains("No rules."), removed);
+        assertFalse(restarted.contains("First run"), restarted);
+        assertTrue(restarted.contains("No rules."), restarted);
+    }
+
+    @Test
     @DisplayName("TC-CLI-08 a corrupt data file stops the start-up with a clear message and exit code 1")
     void corruptDataStopsStartup() throws IOException {
         Files.writeString(dir.resolve("budgets.csv"), "category,limit\nGroceries,abc\n");

@@ -55,6 +55,13 @@ public final class FileStore {
         this.directory = directory;
     }
 
+    /** True only before FinTrack has ever saved data in this directory. */
+    public boolean isFirstRun() {
+        return !Files.exists(directory.resolve(TRANSACTIONS))
+                && !Files.exists(directory.resolve(RULES))
+                && !Files.exists(directory.resolve(BUDGETS));
+    }
+
     /**
      * True if {@code file} is one of the three data files (bug #19: an export over it replaced the user's data).
      * Compares real folders when both exist, so ".." and letter case on Windows do not matter.
