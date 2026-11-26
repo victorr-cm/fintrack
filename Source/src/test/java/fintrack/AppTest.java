@@ -405,6 +405,24 @@ class AppTest {
         assertTrue(output.contains("No transactions found"), output);
     }
 
+    @Test
+    @DisplayName("TC-BUG-25 a category named like a filter keyword can still be filtered (FR-12, BR-8)")
+    void filterValueEqualToKeyword() {
+        String added = session("add 2026-11-01 expense 1.00 grocery");
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("Added ([0-9a-f]{8})").matcher(added);
+        assertTrue(m.find(), added);
+        String id = m.group(1);
+
+        String output = session(
+                "categorise " + id + " month",
+                "list category \"month\"",
+                "list search \"month\"");
+
+        assertTrue(output.contains("[month]"), output);
+        assertFalse(output.contains("needs a value"), "a quoted keyword value must be accepted:\n" + output);
+    }
+
     @ParameterizedTest(name = "[{0}] -> {1}")
     @CsvSource(delimiter = ';', value = {
             "list colour red                        ; Error: Usage: list [month <yyyy-mm>] [category <name>] [search <text>]",
