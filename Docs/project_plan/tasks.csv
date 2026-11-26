@@ -1,0 +1,13 @@
+id,activity,planned_duration_days,predecessors,owner,actual_start,actual_finish,evidence
+A,Requirements and design foundation,1,,P1,2026-11-21,2026-11-21,Issue 1 PR 10
+B,Storage repository and file persistence,1,A,P2,2026-11-21,2026-11-21,Issue 2 PR 13
+C,CSV importer and bank adapters,1,A,P2,2026-11-21,2026-11-21,Issue 3 PR 12
+D,FinanceService integration facade,1,"B,C",P2,2026-11-21,2026-11-21,Issue 4 PR 14
+E,CLI and application composition,1,D,P2,2026-11-21,2026-11-21,Issue 5 PR 15
+F,Monthly report and export,0.5,E,P2,2026-11-23,2026-11-23,Issue 6 PR 16
+G,Undo commands,0.5,E,P2,2026-11-23,2026-11-23,Issue 7 PR 17
+H,List and search filters,0.5,E,P2,2026-11-23,2026-11-23,Issue 8 PR 18
+I,Integration release and documentation,0.5,"F,G,H",P2,2026-11-23,2026-11-23,Issue 9 PR 32
+J,Break-it testing and bug fixes,0.5,I,"P3,P4",2026-11-23,2026-11-27,Issues 19-23 27 51 55 57-59
+K,Final report and activity documentation,1,J,"P1,P2,P3,P4",2026-11-23,2026-11-27,Issues 34-45
+L,Presentation rehearsal and submission,0.5,K,P4,2026-11-27,2026-11-27,Issues 43-44 50
