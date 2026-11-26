@@ -190,9 +190,14 @@ public final class Commands {
             if (!List.of("month", "category", "search").contains(key)) {
                 throw usageError(usage);
             }
-            // "list search month": the next word is a keyword, not the value
-            if (i + 1 >= args.size() || List.of("month", "category", "search")
-                    .contains(args.get(i + 1).toLowerCase(Locale.ROOT))) {
+            // A word after a key is normally its value. It may be a keyword only to signal that the
+            // value is missing (e.g. "list search month 2026-11"); but when the word is the LAST token
+            // it must be the value, so a category/search text equal to a keyword is still allowed
+            // (e.g. list category "month", BR-8). A keyword followed by another token is treated as
+            // a missing value.
+            if (i + 1 >= args.size()
+                    || (i + 2 < args.size() && List.of("month", "category", "search")
+                        .contains(args.get(i + 1).toLowerCase(Locale.ROOT)))) {
                 throw new IllegalArgumentException(key + " needs a value");
             }
             if (!seen.add(key)) {
