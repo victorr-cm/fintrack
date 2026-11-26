@@ -7,6 +7,8 @@
 ## 1. What FinTrack is
 A Java 17 command-line personal finance tracker: import bank CSVs, auto-categorise with
 user rules, monthly budgets with early alerts, monthly reports. Local files only.
+Seven starter rules are created only when no data files exist; an intentionally empty saved rule
+list stays empty after restart.
 Full brief: `Docs/design/01_Brief.md`.
 
 ## 2. Glossary (use these exact words in code, docs and UI)
@@ -35,13 +37,15 @@ Spelling: British (`categorise`, `Uncategorised`) everywhere.
 - **BR-4** Rules never overwrite a manual category.
 - **BR-5** A budget covers one calendar month and counts only `EXPENSE` transactions of that
   category. `OK` < 80% ≤ `WARNING` ≤ 100% < `EXCEEDED`.
-- **BR-6** Alerts fire only when the status gets worse, once per category per month. Changing or
-  removing a budget resets its alert state.
+- **BR-6** Alerts fire only when the status gets worse, once per category per month. The last
+  evaluated status is saved, so a restart does not repeat the same alert. Changing or removing a
+  budget resets its alert state.
 - **BR-7** On import, a row equal to an existing transaction on date, type, amount and
   description (ignoring case) is a duplicate and is skipped.
 - **BR-8** Category names are trimmed and compared ignoring case; the first spelling is displayed.
 - **BR-9** A bad CSV row is skipped and reported with its line number; the rest is imported.
-- **BR-10** Data is saved after every successful change. A failed command changes nothing.
+- **BR-10** Data is saved after every successful change. A failed command restores the prior state
+  and publishes no alert.
 
 ## 4. Architecture in one picture
 ```
@@ -66,6 +70,7 @@ Dependencies point **right/down only**. `domain` depends on nothing. Only `cli` 
 - Java 17, Maven, JUnit 5. No runtime dependencies.
 - Domain objects are immutable; "changes" return a copy (`withAutoCategory`).
 - Invalid input → `IllegalArgumentException` with a message the CLI can show as-is.
+- Undo restores the prior user-visible state, including budget order.
 - No `System.out` outside `cli` (except `PrintingBudgetListener`, which takes a `PrintStream`).
 - Never call `LocalDate.now()` in core code; pass the date or month in.
 - Test names: `@DisplayName("TC-<AREA>-<NN> what it checks")`. Areas in `05_Requirements.md`.
