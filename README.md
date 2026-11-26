@@ -97,7 +97,7 @@ Bye.
 
 ```
 cd Source
-mvn verify      # compile and run all 303 tests; coverage report in target/site/jacoco/index.html
+mvn verify      # compile and run all 312 tests; coverage report in target/site/jacoco/index.html
 mvn package     # builds target/FinTrack.jar
 ```
 
@@ -106,6 +106,10 @@ mvn package     # builds target/FinTrack.jar
 - Business rules and glossary: [CONTEXT.md](CONTEXT.md)
 - Requirements, architecture, ADRs and UML: [Docs/design/](Docs/design/)
 - AI-generated vs human-refined work (implementation): [Docs/design/AI_Provenance_P2.md](Docs/design/AI_Provenance_P2.md)
+- Final group report: [Docs/Group_28_Report.docx](Docs/Group_28_Report.docx)
+- Final presentation and script: [Docs/Group_28_Presentation.pptx](Docs/Group_28_Presentation.pptx),
+  [Docs/Group_28_Presentation_Script.md](Docs/Group_28_Presentation_Script.md)
+- Activity log: [ActivityLog.xlsx](ActivityLog.xlsx)
 
 ## Version history
 
