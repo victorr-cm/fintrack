@@ -81,7 +81,7 @@ public final class App {
 
         Categoriser categoriser = new Categoriser();
         data.rules().forEach(categoriser::addRule);
-        if (isFirstRun(data)) {
+        if (store.isFirstRun()) {
             // Seeded before the service exists, so they are not in the undo history (#7) and are saved once
             STARTER_RULES.forEach(spec -> categoriser.addRule(
                     RuleFactory.create(spec.get(0), spec.subList(1, spec.size()).toArray(String[]::new))));
@@ -110,11 +110,6 @@ public final class App {
         };
         new CommandLoop(reader, out, Commands.all(service, out, today, confirm)).run();
         return 0;
-    }
-
-    /** Decision C1: nothing saved at all means a first run (the cli layer does not check files itself). */
-    private static boolean isFirstRun(AppData data) {
-        return data.transactions().isEmpty() && data.rules().isEmpty() && data.budgets().isEmpty();
     }
 
     /** The only option is {@code --data <folder>}; anything else is refused so data never goes to the wrong place. */
