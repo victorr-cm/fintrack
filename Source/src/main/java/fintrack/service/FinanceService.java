@@ -225,9 +225,10 @@ public final class FinanceService {
         if (old == null) {
             return false;
         }
+        int position = new ArrayList<>(budgets.budgets().keySet()).indexOf(category);
         run(command("remove budget " + category,
                 () -> budgets.removeBudget(category),
-                () -> budgets.setBudget(category, old)), Set.of());
+                () -> budgets.restoreBudget(category, old, position)), Set.of());
         return true;
     }
 

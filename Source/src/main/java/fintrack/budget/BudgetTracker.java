@@ -45,6 +45,28 @@ public final class BudgetTracker {
         return limits.remove(category) != null;
     }
 
+    /** Restores a removed budget at its original display position. */
+    public void restoreBudget(Category category, Money monthlyLimit, int position) {
+        if (position < 0 || position > limits.size()) {
+            throw new IllegalArgumentException("Budget position must be 0.." + limits.size() + ": " + position);
+        }
+        setBudget(category, monthlyLimit);
+        Map<Category, Money> reordered = new LinkedHashMap<>();
+        int index = 0;
+        for (Map.Entry<Category, Money> entry : limits.entrySet()) {
+            if (entry.getKey().equals(category)) {
+                continue;
+            }
+            if (index++ == position) {
+                reordered.put(category, monthlyLimit);
+            }
+            reordered.put(entry.getKey(), entry.getValue());
+        }
+        reordered.putIfAbsent(category, monthlyLimit);
+        limits.clear();
+        limits.putAll(reordered);
+    }
+
     /** Limits in the order they were first set. */
     public Map<Category, Money> budgets() {
         return Collections.unmodifiableMap(limits);
