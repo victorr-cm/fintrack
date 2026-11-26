@@ -1,5 +1,6 @@
 package fintrack.storage;
 
+import fintrack.budget.BudgetStatus;
 import fintrack.categorisation.CategorisationRule;
 import fintrack.categorisation.RuleFactory;
 import fintrack.domain.Category;
@@ -15,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -43,7 +45,8 @@ public final class FileStore {
     private static final List<String> TRANSACTIONS_HEADER =
             List.of("id", "date", "type", "amount", "description", "category", "manual");
     private static final List<String> RULES_HEADER = List.of("type", "arguments", "category");
-    private static final List<String> BUDGETS_HEADER = List.of("category", "limit");
+    private static final List<String> BUDGETS_HEADER = List.of("category", "limit", "statuses");
+    private static final List<String> OLD_BUDGETS_HEADER = List.of("category", "limit");
     private static final char BOM = 0xFEFF;
 
     private final Path directory;
@@ -79,14 +82,18 @@ public final class FileStore {
         });
         List<CategorisationRule> rules = readRows(RULES, RULES_HEADER, FileStore::toRule);
         Map<Category, Money> budgets = new LinkedHashMap<>();
-        readRows(BUDGETS, BUDGETS_HEADER, row -> {
-            Map.Entry<Category, Money> budget = toBudget(row);
-            if (budgets.putIfAbsent(budget.getKey(), budget.getValue()) != null) {
-                throw new IllegalArgumentException("duplicate budget for " + budget.getKey());
+        Map<YearMonth, Map<Category, BudgetStatus>> statuses = new LinkedHashMap<>();
+        readRowsWithHeaders(BUDGETS, List.of(BUDGETS_HEADER, OLD_BUDGETS_HEADER), row -> {
+            BudgetRow budget = toBudget(row);
+            if (budgets.putIfAbsent(budget.category(), budget.limit()) != null) {
+                throw new IllegalArgumentException("duplicate budget for " + budget.category());
             }
+            budget.statuses().forEach((month, status) ->
+                    statuses.computeIfAbsent(month, ignored -> new LinkedHashMap<>())
+                            .put(budget.category(), status));
             return budget;
         });
-        return new AppData(transactions, rules, budgets);
+        return new AppData(transactions, rules, budgets, statuses);
     }
 
     public void save(AppData data) throws IOException {
@@ -98,7 +105,8 @@ public final class FileStore {
             tmpByTarget.put(RULES, writeTmp(RULES, RULES_HEADER, data.rules().stream()
                     .map(r -> Arrays.asList(RuleFactory.toSpec(r))).toList()));
             tmpByTarget.put(BUDGETS, writeTmp(BUDGETS, BUDGETS_HEADER, data.budgets().entrySet().stream()
-                    .map(b -> List.of(b.getKey().name(), b.getValue().toString())).toList()));
+                    .map(b -> List.of(b.getKey().name(), b.getValue().toString(),
+                            encodeStatuses(b.getKey(), data.budgetStatuses()))).toList()));
             for (Map.Entry<String, Path> move : tmpByTarget.entrySet()) {
                 // On Windows this fails with AccessDeniedException if another program has the file open
                 Files.move(move.getValue(), directory.resolve(move.getKey()),
@@ -128,6 +136,12 @@ public final class FileStore {
      */
     private <T> List<T> readRows(String fileName, List<String> header, Function<List<String>, T> parser)
             throws IOException {
+        return readRowsWithHeaders(fileName, List.of(header), parser);
+    }
+
+    private <T> List<T> readRowsWithHeaders(String fileName, List<List<String>> headers,
+                                            Function<List<String>, T> parser)
+            throws IOException {
         Path file = directory.resolve(fileName);
         if (!Files.exists(file)) {
             return List.of();
@@ -145,9 +159,9 @@ public final class FileStore {
         if (!first.isEmpty() && first.charAt(0) == BOM) {
             first = first.substring(1);
         }
-        if (!header.equals(CsvParser.parseLine(first))) {
+        if (!headers.contains(CsvParser.parseLine(first))) {
             throw new IOException("Corrupt data in " + fileName + " line 1: expected header "
-                    + String.join(",", header));
+                    + String.join(",", headers.get(0)));
         }
         List<T> result = new ArrayList<>();
         for (int i = 1; i < lines.size(); i++) {
@@ -181,9 +195,33 @@ public final class FileStore {
         return RuleFactory.create(row.get(0), row.subList(1, row.size()).toArray(String[]::new));
     }
 
-    private static Map.Entry<Category, Money> toBudget(List<String> row) {
-        requireColumns(row, BUDGETS_HEADER.size());
-        return Map.entry(Category.of(row.get(0)), Money.parse(row.get(1)));
+    private static BudgetRow toBudget(List<String> row) {
+        if (row.size() != OLD_BUDGETS_HEADER.size() && row.size() != BUDGETS_HEADER.size()) {
+            throw new IllegalArgumentException("expected 2 or 3 columns, found " + row.size());
+        }
+        Map<YearMonth, BudgetStatus> statuses = new LinkedHashMap<>();
+        if (row.size() == BUDGETS_HEADER.size() && !row.get(2).isBlank()) {
+            for (String entry : row.get(2).split(";")) {
+                String[] parts = entry.split(":", -1);
+                if (parts.length != 2) {
+                    throw new IllegalArgumentException("invalid budget status " + entry);
+                }
+                statuses.put(YearMonth.parse(parts[0]), BudgetStatus.valueOf(parts[1]));
+            }
+        }
+        return new BudgetRow(Category.of(row.get(0)), Money.parse(row.get(1)), statuses);
+    }
+
+    private static String encodeStatuses(Category category,
+                                         Map<YearMonth, Map<Category, BudgetStatus>> statuses) {
+        return statuses.entrySet().stream()
+                .filter(entry -> entry.getValue().containsKey(category))
+                .sorted(Map.Entry.comparingByKey())
+                .map(entry -> entry.getKey() + ":" + entry.getValue().get(category))
+                .collect(java.util.stream.Collectors.joining(";"));
+    }
+
+    private record BudgetRow(Category category, Money limit, Map<YearMonth, BudgetStatus> statuses) {
     }
 
     private static void requireColumns(List<String> row, int expected) {
