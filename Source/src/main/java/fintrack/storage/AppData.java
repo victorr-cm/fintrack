@@ -11,7 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Everything FinTrack persists: transactions, rules in priority order, and monthly budgets. */
+/** Everything FinTrack persists: transactions, ordered rules, monthly budgets, and evaluated alert statuses. */
 public record AppData(List<Transaction> transactions, List<CategorisationRule> rules, Map<Category, Money> budgets,
                       Map<YearMonth, Map<Category, BudgetStatus>> budgetStatuses) {
 
