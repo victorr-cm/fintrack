@@ -42,9 +42,9 @@ Every command that changes data follows the same path inside `FinanceService`:
 1. validate input (domain constructors throw `IllegalArgumentException`),
 2. categorise any new or changed transactions,
 3. execute it as an `UndoableCommand`,
-4. `fileStore.save(...)`; if saving fails, the command is undone in memory and the error is rethrown,
-5. push it to `CommandHistory`,
-6. `budgetTracker.evaluate(month, all)` for each affected month → listeners print alerts.
+4. update the remembered budget status for each affected month,
+5. `fileStore.save(...)`; if saving fails, the command and remembered statuses are undone in memory,
+6. push it to `CommandHistory`, then publish the prepared budget alerts.
 A failed command changes nothing in memory or on disk, and no alert is printed for a change that was not kept (BR-10).
 `undo` uses the same save-or-revert step, then evaluates the same months. (Updated 2026-11-23: saving now comes before the alerts; see `Docs/design/AI_Provenance_P2.md`, decision F1.) Sequence diagrams: `uml/seq_import.png`,
 `uml/seq_add_rule_recategorise.png`, `uml/seq_set_budget_alert.png`.
@@ -54,7 +54,7 @@ A failed command changes nothing in memory or on disk, and no alert is printed f
 |---|---|
 | `transactions.csv` | `id,date,type,amount,description,category,manual` |
 | `rules.csv` | `type,arg1,…,category`, one rule per line in priority order (from `RuleFactory.toSpec`) |
-| `budgets.csv` | `category,limit` |
+| `budgets.csv` | `category,limit,statuses`; `statuses` records evaluated `month:status` pairs. The loader also accepts the legacy `category,limit` header. |
 
 Values containing `,` `"` or a newline are quoted, with `"` escaped as `""`. Writes go to `*.tmp` and then
 `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)`.

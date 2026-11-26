@@ -95,6 +95,8 @@ public final class App {
         }
         BudgetTracker budgets = new BudgetTracker();
         data.budgets().forEach(budgets::setBudget);
+        data.budgetStatuses().forEach((month, byCategory) ->
+                byCategory.forEach((category, status) -> budgets.restoreStatus(month, category, status)));
         budgets.addListener(new PrintingBudgetListener(out));
         TransactionRepository repo = new InMemoryTransactionRepository();
         data.transactions().forEach(repo::add);

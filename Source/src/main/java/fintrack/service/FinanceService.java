@@ -1,7 +1,9 @@
 package fintrack.service;
 
+import fintrack.budget.BudgetEvent;
 import fintrack.budget.BudgetListener;
 import fintrack.budget.BudgetSnapshot;
+import fintrack.budget.BudgetStatus;
 import fintrack.budget.BudgetTracker;
 import fintrack.categorisation.CategorisationRule;
 import fintrack.categorisation.Categoriser;
@@ -18,10 +20,10 @@ import fintrack.importer.ImportResult;
 import fintrack.report.MonthlyReport;
 import fintrack.report.ReportFormatter;
 import fintrack.report.ReportGenerator;
-import fintrack.storage.ReportFile;
 import fintrack.storage.AppData;
 import fintrack.storage.FileStore;
 import fintrack.storage.InMemoryTransactionRepository;
+import fintrack.storage.ReportFile;
 import fintrack.storage.TransactionRepository;
 
 import java.io.IOException;
@@ -34,13 +36,14 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
 /**
  * Facade: the only class the CLI talks to (ADR-002). Every change follows one pipeline, in {@link #run}:
- * execute the change as an {@link UndoableCommand} → save → push to the history → evaluate budgets (alerts).
+ * execute the change as an {@link UndoableCommand} → evaluate budgets → save → push to history → publish alerts.
  * If saving fails the command is undone, so a failed command changes nothing in memory or on disk (BR-10),
  * and no alert is shown for a change that was not kept.
  */
@@ -284,26 +287,27 @@ public final class FinanceService {
      */
     public String undo() throws IOException {
         UndoableCommand last = history.pop().orElseThrow(() -> new IllegalArgumentException("Nothing to undo"));
+        Map<YearMonth, Map<Category, BudgetStatus>> previousStatuses = budgets.statusHistory();
         try {
             last.undo();
         } catch (RuntimeException e) {
             history.push(last); // nothing was reversed, so it can still be undone
             throw e;
         }
+        List<BudgetEvent> events = last instanceof Recorded recorded ? prepareEvents(recorded.months()) : List.of();
         try {
             save();
         } catch (IOException | RuntimeException e) {
             try {
                 last.execute();
+                budgets.restoreStatusHistory(previousStatuses);
                 history.push(last);
             } catch (RuntimeException redoFailure) {
                 e.addSuppressed(redoFailure); // state unknown: do not offer to undo it again
             }
             throw e;
         }
-        if (last instanceof Recorded recorded) {
-            evaluate(recorded.months());
-        }
+        budgets.publish(events);
         return last.description();
     }
 
@@ -313,25 +317,30 @@ public final class FinanceService {
         // Inputs are validated before the command is built, so execute() does not fail halfway: single changes
         // throw before mutating, and batches (import, recategorise) only add fresh ids or replace existing ones.
         // Undoing after a failed execute() would be unsafe (e.g. it would remove a rule that was never added).
+        Map<YearMonth, Map<Category, BudgetStatus>> previousStatuses = budgets.statusHistory();
         command.execute();
+        List<BudgetEvent> events = prepareEvents(affectedMonths);
         try {
             save();
         } catch (IOException | RuntimeException e) {
             try {
                 command.undo();
+                budgets.restoreStatusHistory(previousStatuses);
             } catch (RuntimeException undoFailure) {
                 e.addSuppressed(undoFailure); // keep the original save error visible
             }
             throw e;
         }
         history.push(new Recorded(command, Set.copyOf(affectedMonths)));
-        evaluate(affectedMonths);
+        budgets.publish(events);
     }
 
-    private void evaluate(Set<YearMonth> months) {
+    private List<BudgetEvent> prepareEvents(Set<YearMonth> months) {
+        List<BudgetEvent> events = new ArrayList<>();
         for (YearMonth month : months) {
-            budgets.evaluate(month, repo.findAll()); // listeners print alerts here (Observer, BR-6)
+            events.addAll(budgets.prepareEvents(month, repo.findAll()));
         }
+        return events;
     }
 
     /** A command as kept in the history, with the months it touched, so an undo can evaluate the same months. */
@@ -353,7 +362,7 @@ public final class FinanceService {
     }
 
     private void save() throws IOException {
-        store.save(new AppData(repo.findAll(), categoriser.rules(), budgets.budgets()));
+        store.save(new AppData(repo.findAll(), categoriser.rules(), budgets.budgets(), budgets.statusHistory()));
     }
 
     /** The same rule with the category spelled as already in use (BR-8), rebuilt through the factory. */
