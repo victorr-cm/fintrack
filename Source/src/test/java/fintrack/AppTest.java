@@ -356,6 +356,30 @@ class AppTest {
     }
 
     @Test
+    @DisplayName("TC-BUG-28 restart does not repeat an alert for the same budget status")
+    void restartDoesNotRepeatBudgetAlert() {
+        String first = session(
+                "budget set Groceries 100",
+                "add 2026-11-01 expense 90 TESCO");
+        String restarted = session("add 2026-11-02 expense 1 TESCO");
+
+        assertTrue(first.contains("[WARNING] Groceries (2026-11): 90%"), first);
+        assertFalse(restarted.contains("[WARNING]"), "restart repeated the same status alert:\n" + restarted);
+    }
+
+    @Test
+    @DisplayName("TC-BUG-28 restart preserves the first alert for a month not evaluated before exit")
+    void restartDoesNotSuppressFirstHistoricalAlert() {
+        session(
+                "add 2026-10-01 expense 90 TESCO",
+                "budget set Groceries 100");
+
+        String restarted = session("add 2026-10-02 expense 1 TESCO");
+
+        assertTrue(restarted.contains("[WARNING] Groceries (2026-10): 91%"), restarted);
+    }
+
+    @Test
     @DisplayName("TC-BUG-21 regression: the steps from issue #21 show only the first spelling 'Food' (BR-8)")
     void firstSpellingInTheCli() {
         String output = session(

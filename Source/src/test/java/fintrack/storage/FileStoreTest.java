@@ -1,5 +1,6 @@
 package fintrack.storage;
 
+import fintrack.budget.BudgetStatus;
 import fintrack.categorisation.CategorisationRule;
 import fintrack.categorisation.RuleFactory;
 import fintrack.domain.Category;
@@ -17,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -69,7 +71,8 @@ class FileStoreTest {
         Map<Category, Money> budgets = new LinkedHashMap<>();
         budgets.put(Category.of("Groceries"), Money.parse("200"));
         budgets.put(Category.of("Transport"), Money.parse("50.50"));
-        return new AppData(transactions, rules, budgets);
+        return new AppData(transactions, rules, budgets,
+                Map.of(YearMonth.of(2026, 11), Map.of(Category.of("Groceries"), BudgetStatus.WARNING)));
     }
 
     @Test
@@ -83,6 +86,7 @@ class FileStoreTest {
         assertSameTransactions(saved.transactions(), loaded.transactions());
         assertEquals(specs(saved.rules()), specs(loaded.rules()));
         assertEquals(saved.budgets(), loaded.budgets());
+        assertEquals(saved.budgetStatuses(), loaded.budgetStatuses());
     }
 
     @Test
@@ -151,8 +155,19 @@ class FileStoreTest {
                 "keyword,tesco,Groceries",
                 "amount,INCOME,1000.00,5000.00,Salary"),
                 Files.readAllLines(dir.resolve("rules.csv")));
-        assertEquals(List.of("category,limit", "Groceries,200.00", "Transport,50.50"),
+        assertEquals(List.of("category,limit,statuses", "Groceries,200.00,2026-11:WARNING", "Transport,50.50,"),
                 Files.readAllLines(dir.resolve("budgets.csv")));
+    }
+
+    @Test
+    @DisplayName("TC-STO-14 the old two-column budget file remains readable")
+    void oldBudgetFormatRemainsReadable() throws IOException {
+        Files.writeString(dir.resolve("budgets.csv"), "category,limit\nGroceries,200.00\n");
+
+        AppData loaded = new FileStore(dir).load();
+
+        assertEquals(Map.of(Category.of("Groceries"), Money.parse("200")), loaded.budgets());
+        assertTrue(loaded.budgetStatuses().isEmpty());
     }
 
     @Test

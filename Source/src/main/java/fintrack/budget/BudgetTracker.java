@@ -80,6 +80,32 @@ public final class BudgetTracker {
         listeners.remove(listener);
     }
 
+    /** Restores the last status that was already evaluated and, if worse, reported. */
+    public void restoreStatus(YearMonth month, Category category, BudgetStatus status) {
+        Objects.requireNonNull(month, "month");
+        Objects.requireNonNull(category, "category");
+        Objects.requireNonNull(status, "status");
+        if (!limits.containsKey(category)) {
+            throw new IllegalArgumentException("No budget for " + category);
+        }
+        lastStatus.computeIfAbsent(month, ignored -> new HashMap<>()).put(category, status);
+    }
+
+    /** Last evaluated status per month and category, for persistence across restarts. */
+    public Map<YearMonth, Map<Category, BudgetStatus>> statusHistory() {
+        Map<YearMonth, Map<Category, BudgetStatus>> copy = new LinkedHashMap<>();
+        lastStatus.entrySet().stream().sorted(Map.Entry.comparingByKey())
+                .forEach(entry -> copy.put(entry.getKey(), Map.copyOf(entry.getValue())));
+        return Collections.unmodifiableMap(copy);
+    }
+
+    /** Replaces the remembered statuses, used to roll back a failed save. */
+    public void restoreStatusHistory(Map<YearMonth, Map<Category, BudgetStatus>> statuses) {
+        lastStatus.clear();
+        statuses.forEach((month, byCategory) ->
+                byCategory.forEach((category, status) -> restoreStatus(month, category, status)));
+    }
+
     /** Current position of every budget for {@code month}, without notifying anyone. */
     public List<BudgetSnapshot> snapshot(YearMonth month, Collection<Transaction> transactions) {
         Map<Category, Money> spent = spentPerCategory(month, transactions);
@@ -93,16 +119,32 @@ public final class BudgetTracker {
 
     /** Recomputes every budget for {@code month} and notifies listeners of escalations. */
     public List<BudgetSnapshot> evaluate(YearMonth month, Collection<Transaction> transactions) {
+        Evaluation evaluation = evaluateSilently(month, transactions);
+        publish(evaluation.events());
+        return evaluation.snapshots();
+    }
+
+    /** Updates remembered status without notifying; the service publishes only after a successful save. */
+    public List<BudgetEvent> prepareEvents(YearMonth month, Collection<Transaction> transactions) {
+        return evaluateSilently(month, transactions).events();
+    }
+
+    public void publish(Collection<BudgetEvent> events) {
+        events.forEach(this::notifyListeners);
+    }
+
+    private Evaluation evaluateSilently(YearMonth month, Collection<Transaction> transactions) {
         List<BudgetSnapshot> snapshots = snapshot(month, transactions);
         Map<Category, BudgetStatus> previousByCategory = lastStatus.computeIfAbsent(month, m -> new HashMap<>());
+        List<BudgetEvent> events = new ArrayList<>();
         for (BudgetSnapshot s : snapshots) {
             BudgetStatus previous = previousByCategory.getOrDefault(s.category(), BudgetStatus.OK);
             previousByCategory.put(s.category(), s.status());
             if (s.status().isWorseThan(previous)) {
-                notifyListeners(new BudgetEvent(previous, s));
+                events.add(new BudgetEvent(previous, s));
             }
         }
-        return snapshots;
+        return new Evaluation(List.copyOf(snapshots), List.copyOf(events));
     }
 
     private Map<Category, Money> spentPerCategory(YearMonth month, Collection<Transaction> transactions) {
@@ -125,5 +167,8 @@ public final class BudgetTracker {
         for (Map<Category, BudgetStatus> byCategory : lastStatus.values()) {
             byCategory.remove(category);
         }
+    }
+
+    private record Evaluation(List<BudgetSnapshot> snapshots, List<BudgetEvent> events) {
     }
 }
