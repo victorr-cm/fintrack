@@ -353,6 +353,22 @@ class AppTest {
     }
 
     @Test
+    @DisplayName("TC-BUG-27 undoing a budget removal preserves the budget display order")
+    void undoBudgetRemovalPreservesOrder() {
+        String output = session(
+                "budget set Groceries 100",
+                "budget set Transport 200",
+                "budget remove Groceries",
+                "undo",
+                "budget list 2026-11");
+
+        int groceries = output.lastIndexOf("Groceries      limit 100.00");
+        int transport = output.lastIndexOf("Transport      limit 200.00");
+        assertTrue(groceries >= 0 && transport >= 0, output);
+        assertTrue(groceries < transport, "undo changed the original budget order:\n" + output);
+    }
+
+    @Test
     @DisplayName("TC-BUG-28 restart does not repeat an alert for the same budget status")
     void restartDoesNotRepeatBudgetAlert() {
         String first = session(
