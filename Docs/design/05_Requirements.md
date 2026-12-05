@@ -108,8 +108,8 @@ Arguments with spaces use double quotes: `rule add keyword "pret a manger" "Eati
 | FR-08, BR-5, BR-6 | `BudgetStatus`, `BudgetTracker`, `BudgetListener` | TC-BST-01…04, TC-BTR-02…06, 10, TC-SVC-03, TC-BUG-22, TC-BUG-28 |
 | FR-01, FR-02, BR-7, BR-9 | `CsvImporter`, `BankCsvFormat`, `TransactionRepository` | TC-IMP-01…17, TC-STO-05, TC-SVC-01, TC-BUG-23 |
 | FR-03, FR-06, FR-11, FR-14 | `FinanceService`, `FileStore`, `cli` | TC-SVC-01…13, TC-STO-01…14, TC-CLI-01…14 (no TC-CLI-10), TC-BUG-26, 29, 30 |
-| FR-09, FR-10 | `ReportGenerator`, `ReportFormatter` | TC-REP-01…07, TC-SVC-13, TC-CLI-13, TC-BUG-19 |
+| FR-09, FR-10 | `ReportGenerator`, `ReportFormatter` | TC-REP-01…07, TC-SVC-13, TC-CLI-13, TC-BUG-19, 32 |
 | FR-12, FR-13 | `TransactionFilter`, `CommandHistory` | TC-FLT-01…07, TC-UND-01…08, TC-CLI-14, TC-BUG-25, 27, 31 |
 | G1, NFR-04 | `Categoriser` with starter rules; `CsvImporter` | TC-G1-01, 02; TC-IMP-10 |
 
-**Count at release 1.0.2:** 318 tests (189 test methods, 148 TC ids), all passing; 96.8% line, 89.9% branch coverage (JaCoCo).
+**Count at release 1.0.3:** 320 tests (191 test methods, 149 TC ids), all passing; 96.8% line, 90.0% branch coverage (JaCoCo).
