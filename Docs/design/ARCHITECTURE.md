@@ -28,7 +28,7 @@ infrastructure modules (importer, storage). Dependencies only point downwards.
 | `domain` | Value objects + invariants (BR-1, 2, 8) | `Money`, `Category`, `Transaction`, `TransactionType` | ✔ |
 | `categorisation` | Rules + engine (BR-3, 4) | `CategorisationRule`, `KeywordRule`, `AmountRangeRule`, `RuleFactory`, `Categoriser` | ✔ |
 | `budget` | Limits, status, alerts (BR-5, 6) | `BudgetTracker`, `BudgetStatus`, `BudgetSnapshot`, `BudgetEvent`, `BudgetListener`, `PrintingBudgetListener` | ✔ |
-| `importer` | CSV → `Transaction` (BR-9) | `CsvParser`, `BankCsvFormat`, `GenericCsvFormat`, `DebitCreditCsvFormat`, `CsvImporter`, `ImportResult`, `RowError` | ✔ |
+| `importer` | CSV → `Transaction` (BR-9); `CsvParser` is also the shared CSV line reader/writer used by `storage` and `report` | `CsvParser`, `BankCsvFormat`, `GenericCsvFormat`, `DebitCreditCsvFormat`, `CsvImporter`, `ImportResult`, `RowError` | ✔ |
 | `storage` | Persistence (BR-10), report export | `TransactionRepository`, `InMemoryTransactionRepository`, `FileStore`, `AppData`, `ReportFile` | ✔ |
 | `service` | Use-case coordination, duplicates (BR-7) | `FinanceService`, `ImportSummary` | ✔ |
 | `cli` | Parse input, print output | `App`, `CommandLoop`, `Tokenizer`, `CliCommand`, `Commands`, `Confirm` | ✔ |
@@ -59,7 +59,7 @@ A failed command changes nothing in memory or on disk, and no alert is printed f
 Values containing `,` `"` or a newline are quoted, with `"` escaped as `""`. Writes go to `*.tmp` and then
 `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)`.
 
-## 5. Design patterns (summary; justification in the Analysis & Design report §4)
+## 5. Design patterns (summary; justification in the final report, §3.5)
 | Pattern | Where | Change it makes cheap |
 |---|---|---|
 | Chain of Responsibility (+ Template Method) | `CategorisationRule.apply` | New rule type without touching the engine |
@@ -78,15 +78,15 @@ one instance of each service and passes it in (constructor dependency injection)
 ## 6. ADR index
 | ADR | Decision | Status |
 |---|---|---|
-| [001](adr/ADR-001-console-application.md) | Console app, Java 17 | Proposed |
-| [002](adr/ADR-002-layered-architecture-facade.md) | Layers + `FinanceService` facade | Proposed |
+| [001](adr/ADR-001-console-application.md) | Console app, Java 17 | Accepted |
+| [002](adr/ADR-002-layered-architecture-facade.md) | Layers + `FinanceService` facade | Accepted |
 | [003](adr/ADR-003-money-as-cents.md) | Money as `long` cents | Accepted |
 | [004](adr/ADR-004-rules-chain-and-factory.md) | Rules: Chain of Responsibility + Factory | Accepted |
 | [005](adr/ADR-005-budget-alerts-observer.md) | Budget alerts: Observer, escalation-only | Accepted |
-| [006](adr/ADR-006-bank-formats-adapter.md) | Bank formats: Adapter + header detection | Proposed |
-| [007](adr/ADR-007-csv-file-storage.md) | Local CSV storage, auto-save, atomic write | Proposed |
-| [008](adr/ADR-008-undo-command.md) | Undo with Command pattern | Proposed |
-| [009](adr/ADR-009-build-maven-junit-jacoco.md) | Maven + JUnit 5 + JaCoCo, no runtime deps | Proposed |
+| [006](adr/ADR-006-bank-formats-adapter.md) | Bank formats: Adapter + header detection | Accepted |
+| [007](adr/ADR-007-csv-file-storage.md) | Local CSV storage, auto-save, atomic write | Accepted |
+| [008](adr/ADR-008-undo-command.md) | Undo with Command pattern | Accepted |
+| [009](adr/ADR-009-build-maven-junit-jacoco.md) | Maven + JUnit 5 + JaCoCo, no runtime deps | Accepted |
 | [010](adr/ADR-010-immutable-domain.md) | Immutable domain objects | Accepted |
 
 ## 7. UML diagrams

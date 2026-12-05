@@ -1,5 +1,5 @@
 # ADR-009: Maven + JUnit 5 + JaCoCo; no runtime dependencies
-**Status:** Proposed (accepted once the co-deciders approve the handover PR) · **Date:** 2026-11-21 · **Deciders:** P1, P3
+**Status:** Accepted (every build, test count and coverage figure in the report comes from `mvn clean verify`; updated by P1 on 2026-12-05) · **Date:** 2026-11-21 · **Deciders:** P1, P3
 
 **Context.** We need repeatable builds, a test runner and a coverage report for the Test Report,
 and a jar that runs anywhere.

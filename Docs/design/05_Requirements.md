@@ -100,15 +100,16 @@ Arguments with spaces use double quotes: `rule add keyword "pret a manger" "Eati
 ## 5.5 Traceability matrix (requirement → design → tests)
 | Req | Design element | Tests |
 |---|---|---|
-| BR-1, BR-2, NFR-03 | `Money`, `Transaction` | TC-MON-01…08, TC-TXN-01…05 |
-| BR-8 | `Category` | TC-CAT-01…03 |
+| BR-1, BR-2, NFR-03 | `Money`, `Transaction` | TC-MON-01…11, TC-TXN-01…05, TC-BUG-20 |
+| BR-8 | `Category` | TC-CAT-01…03, TC-BUG-21 |
 | FR-04 | `CategorisationRule`, `KeywordRule`, `AmountRangeRule`, `RuleFactory` | TC-RUL-01…07, TC-FAC-01…05 |
-| FR-05, BR-3, BR-4 | `Categoriser` | TC-CTG-01…09 |
-| FR-07 | `BudgetTracker` | TC-BTR-01, 07, 08, 09 |
-| FR-08, BR-5, BR-6 | `BudgetStatus`, `BudgetTracker`, `BudgetListener` | TC-BST-01…04, TC-BTR-02…06, 10 |
-| FR-01, FR-02, BR-7, BR-9 | `CsvImporter`, `BankCsvFormat` | TC-IMP-xx (P2) |
-| FR-03, FR-06, FR-11, FR-14 | `FinanceService`, `FileStore`, `cli` | TC-SVC-xx, TC-STO-xx (P2) |
-| FR-09, FR-10 | `ReportGenerator`, `ReportFormatter` | TC-REP-xx (P3) |
-| FR-12, FR-13 | `TransactionFilter`, `CommandHistory` | TC-FLT-xx, TC-UND-xx (P4) |
+| FR-05, BR-3, BR-4 | `Categoriser` | TC-CTG-01…09, TC-SVC-02, 04, TC-BUG-24 |
+| FR-07 | `BudgetTracker` | TC-BTR-01, 07, 08, 09, TC-SVC-10 |
+| FR-08, BR-5, BR-6 | `BudgetStatus`, `BudgetTracker`, `BudgetListener` | TC-BST-01…04, TC-BTR-02…06, 10, TC-SVC-03, TC-BUG-22, TC-BUG-28 |
+| FR-01, FR-02, BR-7, BR-9 | `CsvImporter`, `BankCsvFormat`, `TransactionRepository` | TC-IMP-01…17, TC-STO-05, TC-SVC-01, TC-BUG-23 |
+| FR-03, FR-06, FR-11, FR-14 | `FinanceService`, `FileStore`, `cli` | TC-SVC-01…13, TC-STO-01…14, TC-CLI-01…14 (no TC-CLI-10), TC-BUG-26, 29, 30 |
+| FR-09, FR-10 | `ReportGenerator`, `ReportFormatter` | TC-REP-01…07, TC-SVC-13, TC-CLI-13, TC-BUG-19 |
+| FR-12, FR-13 | `TransactionFilter`, `CommandHistory` | TC-FLT-01…07, TC-UND-01…08, TC-CLI-14, TC-BUG-25, 27, 31 |
+| G1, NFR-04 | `Categoriser` with starter rules; `CsvImporter` | TC-G1-01, 02; TC-IMP-10 |
 
-**Current count (P1 packages):** 40 test methods / 76 test runs, all passing; 98.3% line, 92.4% branch coverage.
+**Count at release 1.0.2:** 318 tests (189 test methods, 148 TC ids), all passing; 96.8% line, 89.9% branch coverage (JaCoCo).

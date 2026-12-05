@@ -46,6 +46,8 @@ package "service" as service #DDF2DD {
     + report(YearMonth) : MonthlyReport
     + exportFileExists(Path) : boolean
     + exportReport(YearMonth, Path, ReportFormatter, overwrite)
+    + rules() : List<CategorisationRule>
+    + addBudgetListener(BudgetListener)
     + canUndo() : boolean
     + undo() : String
   }
