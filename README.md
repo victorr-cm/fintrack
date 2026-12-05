@@ -1,6 +1,6 @@
 # FinTrack: Personal Finance Tracker
 
-**Version 1.0.0** · CS3383 AI for Software Engineering, Group Project, Semester A 2026/27
+**Version 1.0.1** · CS3383 AI for Software Engineering, Group Project, Semester A 2026/27
 
 ## Description
 
@@ -70,7 +70,7 @@ Type `help` to see every command with an example. The main ones:
 ### Example session
 
 ```
-FinTrack 1.0.0 - data in fintrack-data. Type 'help' for commands.
+FinTrack 1.0.1 - data in fintrack-data. Type 'help' for commands.
 First run: added 7 starter rules (see 'rule list').
 fintrack> budget set Groceries 180
 Budget for Groceries set to 180.00 per month
@@ -78,7 +78,7 @@ fintrack> import samples/nov_generic.csv
 [WARNING] Groceries (2026-11): 83% of 180.00 used (30.60 left)
 Imported 15 transactions (Generic format), skipped 1 duplicate, 1 bad row:
   line 16: bad date 'not-a-date'
-fintrack> budget list
+fintrack> budget list 2026-11
 Budgets for 2026-11:
 Groceries      limit 180.00  spent 149.40  left 30.60  83%  WARNING
 fintrack> report 2026-11
@@ -105,8 +105,9 @@ mvn package     # builds target/FinTrack.jar
 
 - Business rules and glossary: [CONTEXT.md](CONTEXT.md)
 - Requirements, architecture, ADRs and UML: [Docs/design/](Docs/design/)
-- AI-generated vs human-refined work (implementation): [Docs/design/AI_Provenance_P2.md](Docs/design/AI_Provenance_P2.md)
-- Final group report: [Docs/Group_28_Report.docx](Docs/Group_28_Report.docx)
+- AI-generated vs human-refined work: [Docs/design/AI_Provenance_P1.md](Docs/design/AI_Provenance_P1.md) (requirements, design,
+  domain, categorisation, budget) and [Docs/design/AI_Provenance_P2.md](Docs/design/AI_Provenance_P2.md) (implementation)
+- Final group report: [Docs/Group_28_Report.docx](Docs/Group_28_Report.docx) (PDF: [Docs/Group_28_Report.pdf](Docs/Group_28_Report.pdf))
 - Final presentation and script: [Docs/Group_28_Presentation.pptx](Docs/Group_28_Presentation.pptx),
   [Docs/Group_28_Presentation_Script.md](Docs/Group_28_Presentation_Script.md)
 - Activity log: [ActivityLog.xlsx](ActivityLog.xlsx)
@@ -117,6 +118,7 @@ Versions 0.x were internal milestones on `main`, identified by their pull reques
 
 | Version | Date | Changes | Bugs fixed |
 |---|---|---|---|
+| 1.0.1 | 2026-12-05 | Bug-fix release: rebuilt `Release/FinTrack.jar` with every fix merged after 1.0.0; 312 tests, 0 failures | #51 `categorise <id> Uncategorised` locked a transaction as manual; #55 a category or text equal to a filter keyword (`month`, `category`, `search`) could not be listed; #57 deleting every rule was undone by a restart; #58 undoing a budget removal changed the budget order; #59 a restart repeated a WARNING for the same budget status |
 | 1.0.0 | 2026-11-23 | First release: `Release/` folder with jar, launchers and samples; design documents updated to the as-built system (#31) | #19 export could overwrite the data file (major); #20 very large amounts overflowed; #21 other spellings of a category were displayed (BR-8); #22 budget percentage showed 100% when exceeded; #23 unclear error when importing a folder; #27 flaky test |
 | 0.3.0 | 2026-11-23 | Monthly report and text/CSV export (#16), undo (#17), list filters (#18) | Problems found in code review were fixed before merging (see the provenance log) |
 | 0.2.0 | 2026-11-21 | Importer (#12), storage (#13), FinanceService (#14), CLI and App (#15): first runnable version | Problems found in code review were fixed before merging (see the provenance log) |
