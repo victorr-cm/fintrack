@@ -69,6 +69,7 @@ package categorisation {
     + addRule(CategorisationRule)
     + addRule(int, CategorisationRule)
     + removeRule(int) : CategorisationRule
+    + rules() : List<CategorisationRule>
     + suggest(Transaction) : Category
     + categorise(Transaction) : Transaction
     + categoriseAll(List<Transaction>) : List<Transaction>
@@ -86,10 +87,17 @@ package budget {
     - lastStatus : Map<YearMonth, Map<Category, BudgetStatus>>
     + setBudget(Category, Money)
     + removeBudget(Category) : boolean
+    + restoreBudget(Category, Money, int position)
+    + budgets() : Map<Category, Money>
     + addListener(BudgetListener)
     + removeListener(BudgetListener)
     + snapshot(YearMonth, Collection<Transaction>) : List<BudgetSnapshot>
     + evaluate(YearMonth, Collection<Transaction>) : List<BudgetSnapshot>
+    + prepareEvents(YearMonth, Collection<Transaction>) : List<BudgetEvent>
+    + publish(Collection<BudgetEvent>)
+    + statusHistory() : Map<YearMonth, Map<Category, BudgetStatus>>
+    + restoreStatus(YearMonth, Category, BudgetStatus)
+    + restoreStatusHistory(Map<YearMonth, Map<Category, BudgetStatus>>)
   }
   enum BudgetStatus {
     OK

@@ -8,6 +8,7 @@ participant CsvImporter
 participant "format : BankCsvFormat" as Fmt
 participant TransactionRepository as Repo
 participant Categoriser
+participant CommandHistory
 participant BudgetTracker
 participant "PrintingBudgetListener" as PL
 participant FileStore
@@ -40,13 +41,20 @@ else format found
     end
   end
   loop each affected month m
-    FinanceService -> BudgetTracker : evaluate(m, repo.findAll())
-    opt status got worse
-      BudgetTracker -> PL : onBudgetEvent(event)
-      PL --> User : [WARNING] Groceries (2026-11): 85% ...
-    end
+    FinanceService -> BudgetTracker : prepareEvents(m, repo.findAll())
+    BudgetTracker --> FinanceService : events (status got worse)
   end
-  FinanceService -> FileStore : save(appData)
+  FinanceService -> FileStore : save(appData + statuses)
+  note right of FileStore
+    If saving fails: the import is undone,
+    statuses restored, error shown (BR-10).
+  end note
+  FinanceService -> CommandHistory : push(import command)
+  FinanceService -> BudgetTracker : publish(events)
+  opt an event was prepared
+    BudgetTracker -> PL : onBudgetEvent(event)
+    PL --> User : [WARNING] Groceries (2026-11): 85% ...
+  end
   FinanceService --> CommandLoop : ImportSummary(imported, duplicates, errors)
   CommandLoop --> User : "Imported 42, 3 duplicates, 1 skipped (line 17: bad date)"
 end

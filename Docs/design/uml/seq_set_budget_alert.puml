@@ -19,18 +19,20 @@ Categoriser --> FinanceService : t [Groceries]
 create Cmd
 FinanceService -> Cmd : new(repo, t)
 FinanceService -> Cmd : execute()
-FinanceService -> FileStore : save(appData)
-note right of FileStore
-  If saving fails: cmd.undo(), rethrow.
-  Nothing is pushed and no alert is
-  printed (BR-10, decision F1).
-end note
-FinanceService -> CommandHistory : push(cmd)
-FinanceService -> BudgetTracker : evaluate(2026-11, all)
+FinanceService -> BudgetTracker : prepareEvents(2026-11, all)
 BudgetTracker -> BudgetTracker : spent(Groceries) = 170.00 of 200.00
 BudgetTracker -> BudgetStatus : of(170.00, 200.00)
 BudgetStatus --> BudgetTracker : WARNING (>= 80%)
-BudgetTracker -> BudgetTracker : previous OK, worse? yes
+BudgetTracker -> BudgetTracker : previous OK, worse? yes:\nremember WARNING, hold the event
+BudgetTracker --> FinanceService : [OK -> WARNING]
+FinanceService -> FileStore : save(appData + statuses)
+note right of FileStore
+  If saving fails: cmd.undo(), restore the
+  remembered statuses, rethrow. Nothing is
+  pushed and no alert is printed (BR-10, F1).
+end note
+FinanceService -> CommandHistory : push(cmd)
+FinanceService -> BudgetTracker : publish(events)
 BudgetTracker -> L : onBudgetEvent(OK -> WARNING)
 L --> User : [WARNING] Groceries (2026-11): 85% of 200.00 used (30.00 left)
 FinanceService --> CommandLoop : t

@@ -1,6 +1,6 @@
 # FinTrack: Personal Finance Tracker
 
-**Version 1.0.1** · CS3383 AI for Software Engineering, Group Project, Semester A 2026/27
+**Version 1.0.2** · CS3383 AI for Software Engineering, Group Project, Semester A 2026/27
 
 ## Description
 
@@ -70,7 +70,7 @@ Type `help` to see every command with an example. The main ones:
 ### Example session
 
 ```
-FinTrack 1.0.1 - data in fintrack-data. Type 'help' for commands.
+FinTrack 1.0.2 - data in fintrack-data. Type 'help' for commands.
 First run: added 7 starter rules (see 'rule list').
 fintrack> budget set Groceries 180
 Budget for Groceries set to 180.00 per month
@@ -97,7 +97,7 @@ Bye.
 
 ```
 cd Source
-mvn verify      # compile and run all 312 tests; coverage report in target/site/jacoco/index.html
+mvn verify      # compile and run all 318 tests; coverage report in target/site/jacoco/index.html
 mvn package     # builds target/FinTrack.jar
 ```
 
@@ -118,6 +118,7 @@ Versions 0.x were internal milestones on `main`, identified by their pull reques
 
 | Version | Date | Changes | Bugs fixed |
 |---|---|---|---|
+| 1.0.2 | 2026-12-05 | Bug-fix release after a final break-it test of 1.0.1; design documents and UML synchronised with the code; 318 tests, 0 failures | #67 commands without arguments ignored extra words (`recategorise extra` changed data); #68 `--data` pointing to a file gave an unclear error; #69 undo messages showed the internal 36-character id and "1 transactions" |
 | 1.0.1 | 2026-12-05 | Bug-fix release: rebuilt `Release/FinTrack.jar` with every fix merged after 1.0.0; 312 tests, 0 failures | #51 `categorise <id> Uncategorised` locked a transaction as manual; #55 a category or text equal to a filter keyword (`month`, `category`, `search`) could not be listed; #57 deleting every rule was undone by a restart; #58 undoing a budget removal changed the budget order; #59 a restart repeated a WARNING for the same budget status |
 | 1.0.0 | 2026-11-23 | First release: `Release/` folder with jar, launchers and samples; design documents updated to the as-built system (#31) | #19 export could overwrite the data file (major); #20 very large amounts overflowed; #21 other spellings of a category were displayed (BR-8); #22 budget percentage showed 100% when exceeded; #23 unclear error when importing a folder; #27 flaky test |
 | 0.3.0 | 2026-11-23 | Monthly report and text/CSV export (#16), undo (#17), list filters (#18) | Problems found in code review were fixed before merging (see the provenance log) |

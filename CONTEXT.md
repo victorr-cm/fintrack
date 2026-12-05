@@ -37,8 +37,9 @@ Spelling: British (`categorise`, `Uncategorised`) everywhere.
 - **BR-4** Rules never overwrite a manual category.
 - **BR-5** A budget covers one calendar month and counts only `EXPENSE` transactions of that
   category. `OK` < 80% ≤ `WARNING` ≤ 100% < `EXCEEDED`.
-- **BR-6** Alerts fire only when the status gets worse, once per category per month. The last
-  evaluated status is saved, so a restart does not repeat the same alert. Changing or removing a
+- **BR-6** Alerts fire only when the status of a category in a month gets worse than its last evaluated
+  status (one alert per escalation, OK → WARNING → EXCEEDED); an improvement is silent, and a later rise
+  alerts again. The last evaluated status is saved, so a restart does not repeat the same alert. Changing or removing a
   budget resets its alert state.
 - **BR-7** On import, a row equal to an existing transaction on date, type, amount and
   description (ignoring case) is a duplicate and is skipped.
