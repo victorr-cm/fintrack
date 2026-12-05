@@ -237,7 +237,7 @@ class AppTest {
                 "rule add amount <income|expense> <min> <max> <category> [--priority <n>]",
                 "rule list", "rule remove <n>", "recategorise", "budget set <category> <amount>",
                 "budget remove <category>", "budget list [<yyyy-mm>]", "report [<yyyy-mm>]",
-                "export <yyyy-mm> <file> [text|csv]", "undo", "help", "exit")) {
+                "export <yyyy-mm> <file> [text|csv]", "undo", "help [<command>]", "exit")) {
             assertTrue(help.contains("  " + contract + "   e.g. "), "contract line missing: " + contract);
         }
     }
@@ -410,7 +410,7 @@ class AppTest {
     @CsvSource(delimiter = ';', value = {
             "recategorise extra;Error: Usage: recategorise",
             "rule list extra;Error: Usage: rule list",
-            "help extra;Error: Usage: help",
+            "help extra;Unknown command 'extra'. Type 'help' to see all commands.",
             "exit extra;Error: Usage: exit"})
     @DisplayName("TC-BUG-29 a command without arguments rejects extra words and the session continues (#67)")
     void extraWordsAreRejected(String input, String expected) {
@@ -462,6 +462,18 @@ class AppTest {
 
         assertTrue(output.contains("Report 2026-11"), output);
         assertFalse(output.contains("No transactions in"), output);
+    }
+
+    @Test
+    @DisplayName("TC-BUG-33 help <command> shows that command's usage; too many words give the usage of help (#78)")
+    void helpForOneCommand() {
+        String output = session("help import", "help RULE", "help import add");
+
+        assertTrue(output.contains("fintrack> import <file.csv>   e.g. import samples/nov_generic.csv\n"), output);
+        assertTrue(output.contains("rule add keyword <text> <category> [--priority <n>]"), output);
+        assertTrue(output.contains("rule remove <n>   e.g. rule remove 0"), output);
+        assertTrue(output.contains("Error: Usage: help [<command>]"), output);
+        assertFalse(output.contains("Commands (<id>"), "only the asked command, not the full list:\n" + output);
     }
 
     @Test

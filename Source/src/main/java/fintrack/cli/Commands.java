@@ -142,9 +142,20 @@ public final class Commands {
             }
             out.println(service.canUndo() ? "Undone: " + service.undo() : "Nothing to undo");
         });
-        add(commands, "help", "help   e.g. help", args -> {
-            requireCount(args, 0, commands.get("help"));
-            printHelp(out, commands);
+        add(commands, "help", "help [<command>]   e.g. help import", args -> {
+            if (args.size() > 1) {
+                throw usageError(commands.get("help"));
+            }
+            if (args.isEmpty()) {
+                printHelp(out, commands);
+                return;
+            }
+            CliCommand asked = commands.get(args.get(0).toLowerCase(Locale.ROOT)); // #78: help for one command
+            if (asked == null) {
+                throw new IllegalArgumentException(
+                        "Unknown command '" + args.get(0) + "'. Type 'help' to see all commands.");
+            }
+            asked.usage().lines().forEach(out::println);
         });
         add(commands, "exit", "exit   e.g. exit", args -> {
             requireCount(args, 0, commands.get("exit")); // a usage error keeps the session running (#67)
