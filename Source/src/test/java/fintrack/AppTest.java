@@ -443,6 +443,28 @@ class AppTest {
     }
 
     @Test
+    @DisplayName("TC-BUG-32 a report for a month without data points to the latest month with data (#75, NFR-07)")
+    void emptyReportPointsToLatestMonth() {
+        String output = session("import samples/nov_generic.csv", "report 2026-12", "report 2026-11", "report 2026-10");
+
+        assertTrue(output.contains("No transactions in 2026-12. Your latest month with transactions is 2026-11: "
+                + "try report 2026-11"), output);
+        assertTrue(output.contains("No transactions in 2026-10. Your latest month with transactions is 2026-11: "
+                + "try report 2026-11"), output);
+        assertEquals(2, output.split("No transactions in ", -1).length - 1,
+                "a month with data must not show the hint:\n" + output);
+    }
+
+    @Test
+    @DisplayName("TC-BUG-32 with no data at all, an empty report shows no hint (#75)")
+    void emptyReportWithoutDataHasNoHint() {
+        String output = session("report 2026-11");
+
+        assertTrue(output.contains("Report 2026-11"), output);
+        assertFalse(output.contains("No transactions in"), output);
+    }
+
+    @Test
     @DisplayName("TC-BUG-21 regression: the steps from issue #21 show only the first spelling 'Food' (BR-8)")
     void firstSpellingInTheCli() {
         String output = session(
