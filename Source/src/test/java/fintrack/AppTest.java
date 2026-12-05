@@ -425,6 +425,24 @@ class AppTest {
     }
 
     @Test
+    @DisplayName("TC-BUG-31 undo messages use the 8-character id and a correct plural (#69)")
+    void undoMessagesUseShortIds() {
+        String added = session("add 2026-11-01 expense 5 rent");
+        Matcher m = Pattern.compile("Added ([0-9a-f]{8})").matcher(added);
+        assertTrue(m.find(), added);
+        String id = m.group(1);
+
+        String output = session(
+                "categorise " + id + " Housing", "undo",
+                "edit " + id + " amount 6", "undo",
+                "rule add keyword rent Housing", "recategorise", "undo");
+
+        assertTrue(output.contains("Undone: categorise " + id + " Housing\n"), output);
+        assertTrue(output.contains("Undone: edit " + id + " amount\n"), output);
+        assertTrue(output.contains("Undone: recategorise 1 transaction\n"), output);
+    }
+
+    @Test
     @DisplayName("TC-BUG-21 regression: the steps from issue #21 show only the first spelling 'Food' (BR-8)")
     void firstSpellingInTheCli() {
         String output = session(
