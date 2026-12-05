@@ -112,7 +112,7 @@ public final class FinanceService {
     public Transaction editTransaction(String idPrefix, String field, String value) throws IOException {
         Transaction old = repo.findByIdPrefix(idPrefix);
         Transaction edited = categoriser.categorise(withField(old, field, value));
-        run(command("edit " + old.id() + " " + field, () -> repo.replace(edited), () -> repo.replace(old)),
+        run(command("edit " + shortId(old.id()) + " " + field, () -> repo.replace(edited), () -> repo.replace(old)),
                 monthsOf(List.of(old, edited)));
         return edited;
     }
@@ -131,7 +131,7 @@ public final class FinanceService {
         }
         Transaction old = repo.findByIdPrefix(idPrefix);
         Transaction updated = old.withManualCategory(knownSpelling(category));
-        run(command("categorise " + old.id() + " " + category, () -> repo.replace(updated), () -> repo.replace(old)),
+        run(command("categorise " + shortId(old.id()) + " " + category, () -> repo.replace(updated), () -> repo.replace(old)),
                 Set.of(old.month()));
         return updated;
     }
@@ -205,7 +205,7 @@ public final class FinanceService {
             }
         }
         if (!after.isEmpty()) {
-            run(command("recategorise " + after.size() + " transactions",
+            run(command("recategorise " + after.size() + (after.size() == 1 ? " transaction" : " transactions"),
                     () -> after.forEach(repo::replace),
                     () -> before.forEach(repo::replace)), monthsOf(after));
         }
@@ -387,6 +387,11 @@ public final class FinanceService {
         } else {
             budgets.setBudget(category, old);
         }
+    }
+
+    /** The id as the user sees it in 'list': its first 8 characters (#69). */
+    private static String shortId(String id) {
+        return id.length() <= 8 ? id : id.substring(0, 8);
     }
 
     private static UndoableCommand command(String description, Runnable execute, Runnable undo) {
