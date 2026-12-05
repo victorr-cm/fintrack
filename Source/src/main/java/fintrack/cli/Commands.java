@@ -112,6 +112,13 @@ public final class Commands {
             }
             YearMonth month = args.isEmpty() ? YearMonth.from(today.get()) : month(args.get(0));
             out.print(new TextReportFormatter().format(service.report(month)));
+            // #75: a new user who imported last month's statement must not think the import failed
+            List<Transaction> all = service.transactions();
+            if (!all.isEmpty() && all.stream().noneMatch(t -> t.month().equals(month))) {
+                YearMonth latest = all.stream().map(Transaction::month).max(YearMonth::compareTo).orElseThrow();
+                out.println("No transactions in " + month + ". Your latest month with transactions is " + latest
+                        + ": try report " + latest);
+            }
         });
         add(commands, "export", "export <yyyy-mm> <file> [text|csv]   e.g. export 2026-11 report.csv csv", args -> {
             if (args.size() < 2 || args.size() > 3) {
