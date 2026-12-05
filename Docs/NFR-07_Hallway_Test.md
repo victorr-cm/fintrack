@@ -39,16 +39,41 @@ write the question down: it is a finding.
 **After the test:** log every real problem as a GitHub issue with the bug-report template, add the result
 to the Test Report (section 5.1.1), and close #48 with a link to the result.
 
-## 5. Preparation already done: simulated walkthrough (5 Dec 2026)
-This is **not** the hallway test and is not evidence for NFR-07: it was done by a team member (P1, with an AI
-assistant) acting as a first-time user, to remove problems before a real tester sees the program.
+## 5. Simulated usability evaluation (5 Dec 2026)
+> **This was simulated.** No person outside the team took part. P1, with an AI assistant, played three
+> first-time users and typed their commands into the **real** application (fresh `Release/` folder, only
+> `help` and the program's own messages). Times are **estimates** (about 20-40 s per command to read, think
+> and type), not measurements. It is preparation for the hallway test above and **does not verify NFR-07**;
+> issue #48 stays open until a real non-team user has done the test.
 
-- Starting point: fresh `Release/` folder of 1.0.2, only `help`.
-- Shortest path found: `help` → `import samples/nov_generic.csv` → `report` (4 commands including `exit`).
-- Finding: `report` without a month showed an **all-zero report for the current month** (December), so a new
-  user could think the import had failed. Logged as **#75** and fixed in 1.0.3 (PR #76, TC-BUG-32): the report
-  now ends with `No transactions in 2026-12. Your latest month with transactions is 2026-11: try report 2026-11`.
-- Minor observation (no change): typing `import nov_generic.csv` without `samples/` gives
-  `Error: File not found: nov_generic.csv`; the `help` example shows the right path.
-- Re-run on 1.0.3: `help` → `import samples/nov_generic.csv` → `report` → `report 2026-11` reaches the correct
-  report.
+### 5.1 Personas and sessions
+| Persona (simulated) | Commands typed, in order | Errors met | Estimated time | Reached the correct report? |
+|---|---|---|---|---|
+| A. Student who uses spreadsheets; follows the `help` examples | `help` → `import samples/nov_generic.csv` → `report` → `report 2026-11` | none (on 1.0.2 the empty `report` looked like a failed import: #75) | about 2 min | yes |
+| B. Non-technical user; types in plain words | `open my bank file` → `help` → `import nov_generic.csv` → `import samples/nov_generic.csv` → `report november` → `report 2026-11` | 3, each a one-line message that said what to do next | about 3-4 min | yes |
+| C. Experienced command-line user; asks for help per command | `help import` → `--help` → `import "samples/nov_generic.csv"` → `import samples/nov_generic.csv` (duplicates reported) → `list month 2026-11 category Groceries` → `report 2026-11` | 2: on 1.0.3 `help import` gave `Error: Usage: help` (#78); `--help` gave the hint to type `help` | about 2-3 min | yes |
+
+All three simulated users reached `Income 1820.00 / Expenses 894.52 / Net 925.48` within the estimated
+5 minutes.
+
+### 5.2 Findings
+| # | Finding | Action |
+|---|---|---|
+| 1 | After importing November, `report` (no month) showed an all-zero report for the current month | Bug **#75**, fixed in 1.0.3 (PR #76, TC-BUG-32): the report names the latest month with data |
+| 2 | `help import` gave `Error: Usage: help` (a regression from the #67 fix) | Bug **#78**, fixed in 1.0.4 (PR #79, TC-BUG-33): `help <command>` shows that command |
+| 3 | `import nov_generic.csv` (without `samples/`) gives `Error: File not found: nov_generic.csv` | No change: the `help` example shows the correct path and persona B recovered in one step |
+| 4 | `report november` gives `Error: bad month 'november' (use yyyy-mm)` | No change: the message gives the format and persona B recovered in one step |
+
+### 5.3 Heuristic check of the interface (Nielsen's 10 heuristics, simulated reviewer)
+| Heuristic | Observation |
+|---|---|
+| Visibility of system status | Import summary with counts and bad lines; alerts printed when a budget status gets worse |
+| Match with the real world | Months must be typed as `yyyy-mm`; the error says so |
+| User control and freedom | `undo` reverses the last changes; `exit` saves nothing extra because every change is saved |
+| Consistency | Every command rejects extra words the same way (#67); ids are always 8 characters (#69) |
+| Error prevention | Amounts with 3 decimals are refused; export refuses the data files and asks before overwriting |
+| Recognition rather than recall | `help` gives an example for every command; `help <command>` for one (#78) |
+| Flexibility | Any unique id prefix; rule priorities; filters in any order |
+| Minimalist design | One line per result or error |
+| Recovering from errors | Each error is one line that says what to do (NFR-05) |
+| Help and documentation | `help`, the README with an example session |
