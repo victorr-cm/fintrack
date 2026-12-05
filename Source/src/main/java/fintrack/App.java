@@ -23,6 +23,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.nio.charset.Charset;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
@@ -65,6 +66,10 @@ public final class App {
             dataDir = Path.of(dataDir(args));
         } catch (IllegalArgumentException e) {
             out.println("Error: " + e.getMessage());
+            return 2;
+        }
+        if (Files.exists(dataDir) && !Files.isDirectory(dataDir)) { // #68: say what is wrong, like the other options
+            out.println("Error: " + dataDir + " is a file; --data needs a folder, e.g. --data fintrack-data");
             return 2;
         }
         out.println("FinTrack " + VERSION + " - data in " + dataDir + ". Type 'help' for commands.");

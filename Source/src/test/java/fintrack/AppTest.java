@@ -190,13 +190,27 @@ class AppTest {
     @Test
     @DisplayName("TC-CLI-08 if the starter rules cannot be saved, start-up stops with exit code 1")
     void starterRulesCannotBeSaved() throws IOException {
-        Path blocked = dir.resolve("blocked");
-        Files.writeString(blocked, "a file where the data folder should be");
+        Files.createDirectory(dir.resolve("rules.csv.tmp")); // writing the rules file will now fail
 
-        String output = sessionWithArgs(new String[] {"--data", blocked.toString()}, "rule list");
+        String output = session("rule list");
 
         assertTrue(output.contains("Error: could not save the starter rules"), output);
         assertEquals(1, exitCode);
+    }
+
+    @Test
+    @DisplayName("TC-BUG-30 --data pointing to a file says it must be a folder and exits with code 2 (#68)")
+    void dataOptionPointsToAFile() throws IOException {
+        Path file = dir.resolve("notes.txt");
+        Files.writeString(file, "a file, not a folder");
+
+        String output = sessionWithArgs(new String[] {"--data", file.toString()}, "rule list");
+
+        assertTrue(output.contains("Error: " + file + " is a file; --data needs a folder, e.g. --data fintrack-data"),
+                output);
+        assertFalse(output.contains("starter rules"), output);
+        assertEquals(2, exitCode);
+        assertEquals("a file, not a folder", Files.readString(file));
     }
 
     @Test
