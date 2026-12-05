@@ -1,6 +1,6 @@
 # FinTrack: Personal Finance Tracker
 
-**Version 1.0.3** · CS3383 AI for Software Engineering, Group Project, Semester A 2026/27
+**Version 1.0.4** · CS3383 AI for Software Engineering, Group Project, Semester A 2026/27
 
 ## Description
 
@@ -50,7 +50,7 @@ Each member adds their own full name.
 
 ## Usage
 
-Type `help` to see every command with an example. The main ones:
+Type `help` to see every command with an example, or `help <command>` (e.g. `help import`) for one command. The main ones:
 
 | Command | What it does |
 |---|---|
@@ -70,7 +70,7 @@ Type `help` to see every command with an example. The main ones:
 ### Example session
 
 ```
-FinTrack 1.0.3 - data in fintrack-data. Type 'help' for commands.
+FinTrack 1.0.4 - data in fintrack-data. Type 'help' for commands.
 First run: added 7 starter rules (see 'rule list').
 fintrack> budget set Groceries 180
 Budget for Groceries set to 180.00 per month
@@ -97,7 +97,7 @@ Bye.
 
 ```
 cd Source
-mvn verify      # compile and run all 320 tests; coverage report in target/site/jacoco/index.html
+mvn verify      # compile and run all 321 tests; coverage report in target/site/jacoco/index.html
 mvn package     # builds target/FinTrack.jar
 ```
 
@@ -111,7 +111,7 @@ mvn package     # builds target/FinTrack.jar
 - Final presentation and script: [Docs/Group_28_Presentation.pptx](Docs/Group_28_Presentation.pptx),
   [Docs/Group_28_Presentation_Script.md](Docs/Group_28_Presentation_Script.md)
 - Activity log: [ActivityLog.xlsx](ActivityLog.xlsx)
-- Usability (NFR-07) hallway-test protocol and result sheet: [Docs/NFR-07_Hallway_Test.md](Docs/NFR-07_Hallway_Test.md)
+- Usability (NFR-07): hallway-test protocol, result sheet and the simulated usability evaluation: [Docs/NFR-07_Hallway_Test.md](Docs/NFR-07_Hallway_Test.md)
 
 ## Version history
 
@@ -119,6 +119,7 @@ Versions 0.x were internal milestones on `main`, identified by their pull reques
 
 | Version | Date | Changes | Bugs fixed |
 |---|---|---|---|
+| 1.0.4 | 2026-12-05 | `help <command>` shows the help of one command; found in a simulated usability evaluation (see `Docs/NFR-07_Hallway_Test.md`); 321 tests, 0 failures | #78 `help import` gave a usage error (a regression from the fix for #67) |
 | 1.0.3 | 2026-12-05 | Usability fix found in a first-time-user walkthrough (preparation for the NFR-07 hallway test); 320 tests, 0 failures | #75 a report for a month without data gave no hint where the data was (it now names the latest month with transactions) |
 | 1.0.2 | 2026-12-05 | Bug-fix release after a final break-it test of 1.0.1; design documents and UML synchronised with the code; 318 tests, 0 failures | #67 commands without arguments ignored extra words (`recategorise extra` changed data); #68 `--data` pointing to a file gave an unclear error; #69 undo messages showed the internal 36-character id and "1 transactions" |
 | 1.0.1 | 2026-12-05 | Bug-fix release: rebuilt `Release/FinTrack.jar` with every fix merged after 1.0.0; 312 tests, 0 failures | #51 `categorise <id> Uncategorised` locked a transaction as manual; #55 a category or text equal to a filter keyword (`month`, `category`, `search`) could not be listed; #57 deleting every rule was undone by a restart; #58 undoing a budget removal changed the budget order; #59 a restart repeated a WARNING for the same budget status |
