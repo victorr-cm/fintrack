@@ -97,6 +97,7 @@ public final class Commands {
                 "rule remove <n>   e.g. rule remove 0"),
                 args -> rule(service, out, args, commands.get("rule")));
         add(commands, "recategorise", "recategorise   e.g. recategorise", args -> {
+            requireCount(args, 0, commands.get("recategorise"));
             int changed = service.recategoriseAll();
             out.println(plural(changed, "transaction") + " recategorised");
         });
@@ -134,8 +135,14 @@ public final class Commands {
             }
             out.println(service.canUndo() ? "Undone: " + service.undo() : "Nothing to undo");
         });
-        add(commands, "help", "help   e.g. help", args -> printHelp(out, commands));
-        add(commands, "exit", "exit   e.g. exit", args -> out.println("Bye."));
+        add(commands, "help", "help   e.g. help", args -> {
+            requireCount(args, 0, commands.get("help"));
+            printHelp(out, commands);
+        });
+        add(commands, "exit", "exit   e.g. exit", args -> {
+            requireCount(args, 0, commands.get("exit")); // a usage error keeps the session running (#67)
+            out.println("Bye.");
+        });
         return commands;
     }
 
@@ -162,6 +169,9 @@ public final class Commands {
                 out.println("Rule " + position + " added: " + service.rules().get(position).describe());
             }
             case "list" -> {
+                if (args.size() != 1) {
+                    throw usageError(usage, sub);
+                }
                 List<CategorisationRule> rules = service.rules();
                 if (rules.isEmpty()) {
                     out.println("No rules. Add one with: rule add keyword tesco Groceries");

@@ -392,6 +392,24 @@ class AppTest {
         assertTrue(restarted.contains("[WARNING] Groceries (2026-10): 91%"), restarted);
     }
 
+    @ParameterizedTest(name = "[{0}] -> {1}")
+    @CsvSource(delimiter = ';', value = {
+            "recategorise extra;Error: Usage: recategorise",
+            "rule list extra;Error: Usage: rule list",
+            "help extra;Error: Usage: help",
+            "exit extra;Error: Usage: exit"})
+    @DisplayName("TC-BUG-29 a command without arguments rejects extra words and the session continues (#67)")
+    void extraWordsAreRejected(String input, String expected) {
+        String output = session("add 2026-11-01 expense 5 rent", "rule add keyword rent Housing", input,
+                "list");
+
+        assertTrue(output.contains(expected), output);
+        assertFalse(output.contains("Bye."), "the session must continue after a usage error:\n" + output);
+        assertTrue(output.lines().filter(line -> line.contains("EXPENSE") && line.contains(" rent "))
+                        .noneMatch(line -> line.contains("Housing")),
+                "recategorise must not run with extra words:\n" + output);
+    }
+
     @Test
     @DisplayName("TC-BUG-21 regression: the steps from issue #21 show only the first spelling 'Food' (BR-8)")
     void firstSpellingInTheCli() {
