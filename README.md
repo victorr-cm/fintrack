@@ -1,6 +1,13 @@
 # FinTrack: Personal Finance Tracker
 
-**Version 1.0.4** · CS3383 AI for Software Engineering, Group Project, Semester A 2026/27
+**Version 1.0.4** · CS3383 AI for Software Engineering, City University of Hong Kong (CityU), Group Project,
+Semester A 2026/27
+
+> **About this repository.** This is a portfolio copy of the original team repository, which stays private. The
+> full commit history and all branches are kept, so every member's contribution is still visible. Teammates appear
+> by role (P1, P3, P4) instead of by name, and personal data was removed from the whole history. The course
+> deliverables that contain personal information (activity log, final report, presentation) are not included.
+> Issue and pull-request numbers (`#N`) in commit messages and below refer to the original repository.
 
 ## Description
 
@@ -22,14 +29,14 @@ All data stays in three CSV files on your computer. There is no network access.
 
 ## Team
 
-Each member adds their own full name.
+Built by a team of four.
 
-| Name (GitHub) | Role |
+| Member | Role |
 |---|---|
-| P1 | Person 1: Requirements & Design (requirements, UML, ADRs; domain, categorisation, budget) |
-| Victor Carilla (victorr-cm) | Person 2: Implementation (importer, storage, service, CLI, report, undo, filters, release) |
-| P3 | Person 3: Testing (test strategy, coverage, Test Report) |
-| P4 | Person 4: Plan, Bugs & Presentation (project plan, bug report, slides) |
+| P1 | Requirements & Design (requirements, UML, ADRs; domain, categorisation, budget) |
+| Victor Carilla ([victorr-cm](https://github.com/victorr-cm)) | Implementation (importer, storage, service, CLI, report, undo, filters, release) |
+| P3 | Testing (test strategy, coverage, Test Report) |
+| P4 | Plan, Bugs & Presentation (project plan, bug report, slides) |
 
 ## Requirements
 
@@ -107,10 +114,6 @@ mvn package     # builds target/FinTrack.jar
 - Requirements, architecture, ADRs and UML: [Docs/design/](Docs/design/)
 - AI-generated vs human-refined work: [Docs/design/AI_Provenance_P1.md](Docs/design/AI_Provenance_P1.md) (requirements, design,
   domain, categorisation, budget) and [Docs/design/AI_Provenance_P2.md](Docs/design/AI_Provenance_P2.md) (implementation)
-- Final group report: [Docs/Group_28_Report.docx](Docs/Group_28_Report.docx) (PDF: [Docs/Group_28_Report.pdf](Docs/Group_28_Report.pdf))
-- Final presentation and script: [Docs/Group_28_Presentation.pptx](Docs/Group_28_Presentation.pptx),
-  [Docs/Group_28_Presentation_Script.md](Docs/Group_28_Presentation_Script.md)
-- Activity log: [ActivityLog.xlsx](ActivityLog.xlsx)
 - Usability (NFR-07): hallway-test protocol, result sheet and the simulated usability evaluation: [Docs/NFR-07_Hallway_Test.md](Docs/NFR-07_Hallway_Test.md)
 
 ## Version history
